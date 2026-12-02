@@ -82,6 +82,16 @@
       return r;
     },
     dashboard(days = 30) { return Api.get(`/dashboard/?days=${encodeURIComponent(days)}`); },
+    /** Requête authentifiée d'écriture (POST / PATCH / DELETE), même renouvellement du jeton. */
+    async send(method, path, body) {
+      if (!access) await Api.refresh();
+      if (!access) return { ok: false, status: 401, data: {}, err: "Session API expirée." };
+      let r = await call(path, { method, body, auth: true });
+      if (r.status === 401 && (await Api.refresh())) r = await call(path, { method, body, auth: true });
+      if (!r.ok) r.err = firstError(r.data);
+      return r;
+    },
+    security(hours = 24) { return Api.get(`/auth/admin/security/?hours=${encodeURIComponent(hours)}`); },
   };
   window.SUApi = Api;
 
@@ -115,9 +125,9 @@
       if (!(await Api.available())) return localLogin(email, pw, remember);
       const r = await Api.login(String(email).trim(), pw);
       if (r.network) return localLogin(email, pw, remember); // API tombée entre-temps
-      if (!r.ok) return { ok: false, err: r.err };            // refus du serveur : jamais de repli local
+      if (!r.ok) { SU.Security.log("login_fail", email, r.err); return { ok: false, err: r.err }; } // refus du serveur : jamais de repli local
       const u = mirrorLocalUser(SU, r.user);
-      setLocalSession(u, remember);
+      SU.Security.startSession(u, remember, "api"); // session suivie (appareil, navigateur, durée)
       return { ok: true, user: u, via: "api" };
     };
 
@@ -127,7 +137,7 @@
       const r = await Api.register({ email: String(d.email || "").trim(), first_name: d.prenom, last_name: d.nom, role: d.role,
         organisation: d.org || "", telephone: d.tel || "", pays: d.pays || "", ville: d.ville || "", password: pw, password_confirm: pw });
       if (r.network) return localRegister(d, pw);
-      if (!r.ok) return { ok: false, err: r.err, field: fieldMap[r.field] || r.field };
+      if (!r.ok) { SU.Security.log("signup_fail", d.email, r.err); return { ok: false, err: r.err, field: fieldMap[r.field] || r.field }; }
       // Profil métier détaillé (université, filière…) conservé localement pour les écrans du prototype.
       const loc = await localRegister(d, pw);
       if (!loc.ok && !SU.byEmail(d.email)) mirrorLocalUser(SU, r.user);

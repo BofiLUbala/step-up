@@ -1,7 +1,11 @@
 from rest_framework import exceptions
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from .models import Statut
+from datetime import timedelta
+
+from django.utils import timezone
+
+from .models import Statut, UserSession
 
 
 class ActiveJWTAuthentication(JWTAuthentication):
@@ -15,4 +19,11 @@ class ActiveJWTAuthentication(JWTAuthentication):
         user = super().get_user(validated_token)
         if user.statut != Statut.ACTIF:
             raise exceptions.AuthenticationFailed("Compte inactif ou suspendu.", code="user_inactive")
+        sid = validated_token.get("sid")
+        if sid:
+            sess = UserSession.objects.filter(sid=sid, user=user).first()
+            if sess is None or sess.ended_at is not None:
+                raise exceptions.AuthenticationFailed("Session terminée ou révoquée.", code="session_revoked")
+            if timezone.now() - sess.last_seen > timedelta(seconds=60):
+                UserSession.objects.filter(pk=sess.pk).update(last_seen=timezone.now())  # « en ligne » sans écrire à chaque requête
         return user

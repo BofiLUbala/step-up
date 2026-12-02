@@ -149,7 +149,7 @@
     entreprise: [BASE[0], ...INFO, ["/offres", "Mes offres", "bag"], ["/candidatures", "Candidatures reçues", "inbox"], ["/agenda", "Agenda", "pulse"], ["/stagiaires", "Stagiaires et cotations", "check"], ["/stages/messages", "Messagerie établissements", "users"], BASE[1], BASE[2]],
     universite: [["/universite", "Tableau de bord", "home"], ...INFO, ["/universite/codes", "Codes de stage", "key"], ["/universite/cotations", "Cotations reçues", "check"], ["/stages/messages", "Messagerie maîtres de stage", "users"], BASE[1], BASE[2]],
     coordination: [BASE[0], ...INFO, ["/coord/cohorte", "Sélection Cohorte 1", "id"], ["/coord/candidatures", "Candidatures emploi", "inbox"], ["/agenda", "Agenda des rendez-vous", "pulse"], BASE[1], BASE[2]],
-    superadmin: [["#", "Administration"], ["/admin", "Vue d’ensemble", "grid"], ["/admin/utilisateurs", "Utilisateurs", "users"], ["/admin/referentiels", "Référentiels", "globe"], ["/coord/cohorte", "Sélection Cohorte 1", "id"], ["/coord/candidatures", "Candidatures emploi", "inbox"], ["/agenda", "Agenda", "pulse"], ["/admin/journal", "Journal d’audit", "pulse"], ["/admin/parametres", "Paramètres", "sliders"], ["#", "Information"], ...INFO, ["#", "Personnel"], ["/messages", "Messagerie", "mail"], ["/profil", "Mon profil", "user"]],
+    superadmin: [["#", "Administration"], ["/admin", "Vue d’ensemble", "grid"], ["/admin/utilisateurs", "Utilisateurs", "users"], ["/admin/securite", "Sécurité & sessions", "key"], ["/admin/referentiels", "Référentiels", "globe"], ["/coord/cohorte", "Sélection Cohorte 1", "id"], ["/coord/candidatures", "Candidatures emploi", "inbox"], ["/agenda", "Agenda", "pulse"], ["/admin/journal", "Journal d’audit", "pulse"], ["/admin/parametres", "Paramètres", "sliders"], ["#", "Information"], ...INFO, ["#", "Personnel"], ["/messages", "Messagerie", "mail"], ["/profil", "Mon profil", "user"]],
   };
   const ROUTES = {
     "/tableau": { t: "Tableau de bord", r: vDash, roles: ["etudiant", "entreprise", "coordination"] },
@@ -175,6 +175,7 @@
     "/admin": { t: "Vue d’ensemble", r: vAdmin, roles: ["superadmin"] },
     "/admin/utilisateurs": { t: "Utilisateurs", r: vUsers, roles: ["superadmin"] },
     "/admin/journal": { t: "Journal d’audit", r: vAudit, roles: ["superadmin"] },
+    "/admin/securite": { t: "Sécurité & sessions", r: (v, q) => window.SecurityUI.page(v, q, jctx()), roles: ["superadmin"] },
     "/admin/parametres": { t: "Paramètres", r: vSettings, roles: ["superadmin"] },
   };
   // Titre affiché : le même libellé que le menu du rôle (ex. « Messagerie établissements » pour une entreprise)

@@ -14,5 +14,7 @@ urlpatterns = [
     path("me/", views.MeView.as_view(), name="me"),
     path("password/", views.ChangePasswordView.as_view(), name="password"),
     path("audit/", views.AuditLogView.as_view(), name="audit"),
+    path("admin/security/", views.SecurityView.as_view(), name="admin-security"),
+    path("admin/sessions/<uuid:sid>/revoke/", views.SessionRevokeView.as_view(), name="admin-session-revoke"),
     path("admin/", include(router.urls)),
 ]

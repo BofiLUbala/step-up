@@ -184,3 +184,38 @@ html[data-mode="reading"] p,html[data-mode="reading"] li{max-width:72ch}
 .tel-msg:empty{display:none}
 .tel-msg.ko{color:var(--err)}
 html[data-mode="reading"] .tel-cc-box{background:#EFE6D3}
+
+/* ── Écran « Sécurité & sessions » (js/security.js) ── */
+.sec{display:grid;gap:16px}
+.sec .sec-q{height:34px;width:220px;font-size:13px;padding:0 10px}
+.sec-src{font-size:12px;padding:4px 10px;border-radius:9999px;background:var(--mist);color:var(--steel);white-space:nowrap}
+.sec-src.api{background:#E3F3EB;color:#16704A}
+.sec-card{padding:0;overflow:hidden}
+.sec-card .card-h{padding:16px 20px;margin:0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.sec-card .card-h h2 small{font-size:13px;color:var(--slate);font-weight:300;margin-left:8px}
+.sec-scroll{overflow-x:auto;border-top:1px solid var(--frost)}
+.sec-tbl{min-width:820px}
+.sec-tbl .mono{font-family:inherit;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sec-tbl th,.sec-tbl td{padding:12px 14px}
+.sec-tbl td small{display:block;font-size:12px;color:var(--slate);margin-top:2px}
+.sec-tbl td b{font-weight:400;display:block}
+.sec-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sec-acts .btn-sm{min-height:32px}
+.sec-empty{margin:0;padding:20px;color:var(--slate);font-size:14px;border-top:1px solid var(--frost)}
+.sec-dot{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.sec-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:#9AA7B8}
+.sec-dot.on{color:#16704A}.sec-dot.on::before{background:var(--ind-green);box-shadow:0 0 0 3px rgba(30,142,90,.18)}
+.sec-dot.idle::before{background:var(--ind-amber)}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:9999px;background:var(--mist);color:var(--steel);white-space:nowrap}
+.pill.login{background:#FBE7E7;color:#A93030}.pill.signup{background:#FFF4D6;color:#7A5200}
+.pill.st-suspendu{background:#FBE7E7;color:#A93030}.pill.st-en_attente{background:#FFF4D6;color:#7A5200}.pill.st-actif{background:#E3F3EB;color:#16704A}
+.pill.locked{background:#2A2F36;color:#fff}
+@media (max-width:600px){.sec .sec-q{width:100%}}
+
+/* ── Audit UI/UX du tableau de bord (2 déc. 2026) ── */
+/* Contraste ≥ 4,5:1 : texte secondaire (4,31:1), sur-titres (2,55:1) et horodatages (2,8:1) */
+:root{--slate:#526279;--smoke:#53648A}
+.eyebrow{color:#4D5E80}
+/* Typographie : aucun libellé sous 12 px, chiffres alignés dans les tableaux */
+.sb .sec{font-size:12px}
+.tbl td,.kpi .v,.rp .stat b,.ind-bar .upd{font-variant-numeric:tabular-nums}

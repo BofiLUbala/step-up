@@ -323,8 +323,16 @@
   }
 
   /* ── Démarrage et réactions ── */
+  function heartbeat() {
+    if (!SU.Security) return;
+    if (!SU.current()) { location.href = "connexion.html"; return; } // session révoquée ou compte suspendu
+    SU.Security.touch();
+  }
   function boot() {
     if (!me()) return;
+    heartbeat();
+    setInterval(() => { if (!document.hidden) heartbeat(); }, 30000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) heartbeat(); });
     mountTools(); mountPanel(); renderPanel();
     const view = $("#view");
     if (view) new MutationObserver(() => { if (HOME.has(route()) && !$("#indDash", view)) renderDash(); }).observe(view, { childList: true });

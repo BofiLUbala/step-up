@@ -1,3 +1,7 @@
+import re
+import uuid
+from datetime import timedelta
+
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.utils import timezone
@@ -79,6 +83,79 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["-at"]
+
+
+def client_info(request):
+    """Appareil, navigateur et système déduits du User-Agent, plus l'adresse IP."""
+    ua = request.META.get("HTTP_USER_AGENT", "")[:400]
+    browser = ("Edge" if "Edg/" in ua else "Opera" if ("OPR/" in ua or "Opera" in ua) else "Samsung Internet" if "SamsungBrowser" in ua
+               else "Firefox" if "Firefox/" in ua else "Chrome" if "Chrome/" in ua else "Safari" if "Safari/" in ua else "Autre")
+    os_ = ("Windows" if "Windows" in ua else "Android" if "Android" in ua else "iOS" if re.search(r"iPhone|iPad|iPod", ua)
+           else "macOS" if "Mac OS X" in ua else "Linux" if "Linux" in ua else "Autre")
+    device = "Tablette" if re.search(r"iPad|Tablet", ua) else "Mobile" if re.search(r"Mobi|Android|iPhone", ua) else "Ordinateur"
+    return {"ip": request.META.get("REMOTE_ADDR"), "user_agent": ua, "browser": browser, "os": os_, "device": device}
+
+
+class AuthEvent(models.Model):
+    """Tentative refusée (connexion ou inscription). Le mot de passe saisi n'est jamais enregistré."""
+
+    class Kind(models.TextChoices):
+        LOGIN_FAILED = "login_failed", "Connexion échouée"
+        SIGNUP_FAILED = "signup_failed", "Inscription échouée"
+
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    email = models.CharField("identifiant saisi", max_length=254, blank=True)
+    reason = models.CharField(max_length=200, blank=True)
+    user = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=400, blank=True)
+    browser = models.CharField(max_length=40, blank=True)
+    os = models.CharField(max_length=40, blank=True)
+    device = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        ordering = ["-at"]
+
+    @classmethod
+    def record(cls, request, kind, email, reason, user=None):
+        info = client_info(request)
+        return cls.objects.create(kind=kind, email=str(email or "").strip().lower()[:254], reason=str(reason)[:200], user=user, **info)
+
+
+class UserSession(models.Model):
+    """Session de connexion : liée aux JWT par la revendication « sid », révocable par l'administrateur."""
+    ONLINE_WINDOW = timedelta(minutes=2)
+
+    sid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sessions")
+    started_at = models.DateTimeField(auto_now_add=True)
+    last_seen = models.DateTimeField(default=timezone.now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    end_reason = models.CharField(max_length=120, blank=True)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=400, blank=True)
+    browser = models.CharField(max_length=40, blank=True)
+    os = models.CharField(max_length=40, blank=True)
+    device = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        ordering = ["-last_seen"]
+
+    @property
+    def online(self):
+        return self.ended_at is None and timezone.now() - self.last_seen < self.ONLINE_WINDOW
+
+    @property
+    def duration_minutes(self):
+        end = self.ended_at or self.last_seen
+        return max(0, int((end - self.started_at).total_seconds() // 60))
+
+    def end(self, reason):
+        if self.ended_at is None:
+            self.ended_at = timezone.now()
+            self.end_reason = reason[:120]
+            self.save(update_fields=["ended_at", "end_reason"])
 
 
 def audit(request, action, target="", detail="", actor=None):

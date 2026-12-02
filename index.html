@@ -71,7 +71,7 @@ img{max-width:100%;display:block}
 .progress{position:fixed;top:0;left:0;right:0;height:2px;background:var(--indigo);transform-origin:0 50%;transform:scaleX(0);z-index:120}
 .cur-dot,.cur-ring{position:fixed;top:0;left:0;pointer-events:none;z-index:200;border-radius:50%;opacity:0;transition:opacity .3s}
 .cur-dot{width:6px;height:6px;margin:-3px 0 0 -3px;background:var(--indigo)}
-.cur-ring{width:36px;height:36px;margin:-18px 0 0 -18px;border:1px solid rgba(83,58,253,.5);display:grid;place-items:center;font-size:11px;font-weight:400;color:transparent;letter-spacing:.02em;transition:width .4s var(--ease),height .4s var(--ease),margin .4s var(--ease),background .3s,border-color .3s,color .2s,opacity .3s}
+.cur-ring{width:36px;height:36px;margin:-18px 0 0 -18px;border:1px solid rgba(83,58,253,.5);display:grid;place-items:center;font-size:12px;font-weight:400;color:transparent;letter-spacing:.02em;transition:width .4s var(--ease),height .4s var(--ease),margin .4s var(--ease),background .3s,border-color .3s,color .2s,opacity .3s}
 .cur-ring.hover{width:60px;height:60px;margin:-30px 0 0 -30px;background:rgba(83,58,253,.07);border-color:var(--indigo)}
 .cur-ring.lbl{width:82px;height:82px;margin:-41px 0 0 -41px;background:var(--indigo);border-color:var(--indigo);color:#fff}
 .has-cursor .cur-dot,.has-cursor .cur-ring{opacity:1}
@@ -125,7 +125,7 @@ img{max-width:100%;display:block}
 .star{position:absolute;right:calc(10% - 18px);top:-64px;width:40px;animation:float 4s ease-in-out infinite;opacity:0;transition:opacity .8s 1.5s}
 .ready .star{opacity:1}
 @keyframes float{50%{transform:translateY(-10px) rotate(8deg)}}
-.scroll-hint{position:absolute;left:50%;bottom:28px;z-index:1;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--smoke)}
+.scroll-hint{position:absolute;left:50%;bottom:28px;z-index:1;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--smoke)}
 .scroll-hint i{width:1px;height:44px;background:var(--frost);position:relative;overflow:hidden}
 .scroll-hint i::after{content:"";position:absolute;left:0;top:-50%;width:1px;height:50%;background:var(--indigo);animation:drip 2s var(--ease) infinite}
 @keyframes drip{to{top:110%}}
@@ -301,7 +301,7 @@ img{max-width:100%;display:block}
 .checks li span{color:var(--slate);display:block;font-size:15px;margin-top:4px}
 .dash{position:relative;border:1px solid var(--frost);border-radius:var(--r);background:#fff;overflow:hidden}
 .dash-top{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--frost);background:var(--mist);font-size:13px;font-weight:400}
-.dash-top .av{width:28px;height:28px;border-radius:var(--r);background:var(--indigo);color:#fff;display:grid;place-items:center;font-size:11px}
+.dash-top .av{width:28px;height:28px;border-radius:var(--r);background:var(--indigo);color:#fff;display:grid;place-items:center;font-size:12px}
 .dash-top em{margin-left:auto;font-style:normal;color:var(--smoke);font-weight:300;font-size:12px}
 .dash-body{padding:24px;display:grid;gap:20px}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--frost);border-radius:var(--r)}
@@ -401,10 +401,10 @@ footer{background:var(--mist);border-top:1px solid var(--frost);padding:80px 0 0
 .mock:hover{transform:none}
 .mock-top{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--frost);background:var(--mist)}
 .mock-top i{width:9px;height:9px;border-radius:50%;background:var(--frost)}
-.mock-top span{margin-left:10px;font-size:11px;color:var(--slate);font-family:ui-monospace,Consolas,monospace}
+.mock-top span{margin-left:10px;font-size:12px;color:var(--slate);font-family:ui-monospace,Consolas,monospace}
 .mock-body{display:grid;grid-template-columns:150px minmax(0,1fr);min-height:360px}
 .mock-side{border-right:1px solid var(--frost);padding:14px 10px;background:var(--mist);display:grid;gap:4px;align-content:start}
-.mock-side em{font-style:normal;font-size:11px;padding:7px 9px;border-radius:4px;color:var(--steel);transition:background .3s,color .3s}
+.mock-side em{font-style:normal;font-size:12px;padding:7px 9px;border-radius:4px;color:var(--steel);transition:background .3s,color .3s}
 .mock-side em.on{background:#fff;color:var(--indigo);box-shadow:inset 2px 0 0 var(--indigo)}
 .mock-main{padding:18px 20px;position:relative}
 .mock-pane{position:absolute;inset:18px 20px;opacity:0;transform:translateY(12px);transition:opacity .5s,transform .6s var(--ease);pointer-events:none}
@@ -413,13 +413,13 @@ footer{background:var(--mist);border-top:1px solid var(--frost);padding:80px 0 0
 .mock-pane small{display:block;color:var(--slate);font-size:12px;margin-bottom:14px}
 .mk-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--frost);border-radius:4px;margin-bottom:8px;font-size:13px;animation:rv .5s var(--ease) backwards}
 .mk-row b{font-weight:400}
-.mk-tag{font-size:11px;padding:2px 8px;border-radius:9999px;background:var(--wash);color:var(--indigo);white-space:nowrap}
+.mk-tag{font-size:12px;padding:2px 8px;border-radius:9999px;background:var(--wash);color:var(--indigo);white-space:nowrap}
 .mk-tag.ok{background:#e3f4ec;color:#0f7b4f}.mk-tag.w{background:#fff4d6;color:#8a5a00}
 .mk-kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 .mk-kpi div{border:1px solid var(--frost);border-radius:4px;padding:10px}
-.mk-kpi b{display:block;font-weight:300;font-size:22px}.mk-kpi span{font-size:11px;color:var(--slate)}
+.mk-kpi b{display:block;font-weight:300;font-size:22px}.mk-kpi span{font-size:12px;color:var(--slate)}
 .mk-code{border:1.5px dashed var(--indigo);border-radius:6px;padding:14px;text-align:center;background:#f6f5ff;margin-bottom:10px}
-.mk-code span{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--slate)}
+.mk-code span{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--slate)}
 .mk-code b{font-family:ui-monospace,Consolas,monospace;font-weight:500;font-size:17px;color:var(--indigo);letter-spacing:.06em}
 .benefits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:clamp(48px,6vw,80px)}
 .bn{border:1px solid var(--frost);border-radius:var(--r);padding:26px;background:#fff;transition:border-color .3s,transform .5s var(--ease)}
@@ -462,6 +462,32 @@ footer{background:var(--mist);border-top:1px solid var(--frost);padding:80px 0 0
   .verify form{flex-direction:column}
   .cand{grid-template-columns:36px minmax(0,1fr) 50px}.cand .meter{display:none}
   .kpis b{font-size:22px}
+}
+
+/* ── Audit UI/UX (ui-ux-audit, 2 déc. 2026) : corrections mesurées ── */
+/* Contraste WCAG 1.4.3 : --smoke (#839bc8, 2,8:1) et --slate (#64748d, 3,96:1) passaient sous 4,5:1 */
+:root{--smoke:#53648A;--slate:#526279}
+.pcard.add p{color:rgba(255,255,255,.92)}
+/* Focus clavier visible (WCAG 2.4.7) : aucune règle :focus-visible n'existait */
+:focus-visible{outline:2px solid var(--indigo);outline-offset:3px;border-radius:2px}
+/* Cibles tactiles (WCAG 2.5.8) : liens texte 22 px et boutons d'exemple 18 px de haut */
+.link{min-height:44px}
+.verify .try button{min-height:32px;padding:6px 4px}
+/* Typographie : plus aucun texte sous 12 px */
+.scroll-hint,.cur-ring{font-size:12px}
+@media (max-width:600px){
+  .chips button{min-height:44px}
+  /* Offres sur mobile : le titre prend toute la largeur, la date passe dessous */
+  .row-offer{grid-template-columns:minmax(0,1fr) 40px;gap:4px 12px;padding:20px 8px}
+  .row-offer>div:nth-of-type(2){grid-column:1}
+  .row-offer .meta:not(.lieu){grid-column:1;grid-row:2;display:flex;gap:6px;align-items:baseline}
+  .row-offer .go{grid-column:2;grid-row:1/3}
+  .row-offer h3{font-size:20px}
+}
+/* Mouvement réduit (WCAG 2.3.3) : la page n'en tenait pas compte */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .cur-dot,.cur-ring{display:none!important}
 }
 </style>
 </head>

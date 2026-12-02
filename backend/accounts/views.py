@@ -4,14 +4,15 @@ from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework import generics, mixins, permissions, status, viewsets
+from rest_framework import generics, mixins, permissions, serializers as drf_serializers, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import AuditLog, Statut, User, audit
+from .models import AuditLog, AuthEvent, Role, Statut, User, UserSession, audit, client_info
 from .permissions import IsActive, IsSuperAdmin
 from .serializers import (AdminUserSerializer, ChangePasswordSerializer, LoginSerializer, RegisterSerializer,
                           UserSerializer)
@@ -28,10 +29,18 @@ def _set_refresh_cookie(resp, token):
                     path=c["path"], httponly=c["httponly"], secure=c["secure"], samesite=c["samesite"])
 
 
-def _tokens_response(user, http_status=status.HTTP_200_OK):
+def _open_session(request, user):
+    info = client_info(request)
+    return UserSession.objects.create(user=user, ip=info["ip"], user_agent=info["user_agent"],
+                                      browser=info["browser"], os=info["os"], device=info["device"])
+
+
+def _tokens_response(user, http_status=status.HTTP_200_OK, session=None):
     """Jeton d'accès dans le corps (gardé en mémoire côté client), jeton de rafraîchissement en cookie HttpOnly."""
     refresh = RefreshToken.for_user(user)
     refresh["role"] = user.role
+    if session is not None:
+        refresh["sid"] = str(session.sid)
     access = refresh.access_token
     access["role"] = user.role
     resp = Response({"access": str(access), "user": UserSerializer(user).data}, status=http_status)
@@ -48,12 +57,16 @@ class RegisterView(generics.CreateAPIView):
 
     def create(self, request, *args, **kwargs):
         ser = self.get_serializer(data=request.data)
-        ser.is_valid(raise_exception=True)
+        if not ser.is_valid():
+            field, msgs = next(iter(ser.errors.items()))
+            msg = msgs[0] if isinstance(msgs, list) and msgs else msgs
+            AuthEvent.record(request, AuthEvent.Kind.SIGNUP_FAILED, request.data.get("email", ""), f"{field} : {msg}")
+            raise drf_serializers.ValidationError(ser.errors)
         user = ser.save()
         audit(request, "Inscription", user, user.get_role_display(), actor=user)
         if user.statut != Statut.ACTIF:
             return Response({"pending": True, "user": UserSerializer(user).data}, status=status.HTTP_201_CREATED)
-        return _tokens_response(user, status.HTTP_201_CREATED)
+        return _tokens_response(user, status.HTTP_201_CREATED, _open_session(request, user))
 
 
 class LoginView(APIView):
@@ -70,12 +83,15 @@ class LoginView(APIView):
         user = User.objects.filter(email__iexact=email).first()
         if user is None:
             User(password=_DUMMY_HASH).check_password(password)  # même coût qu'un compte réel
+            AuthEvent.record(request, AuthEvent.Kind.LOGIN_FAILED, email, "Compte inconnu")
             return Response({"detail": GENERIC_ERROR}, status=status.HTTP_401_UNAUTHORIZED)
         if user.is_locked:
             wait = int((user.locked_until - timezone.now()).total_seconds()) + 1
+            AuthEvent.record(request, AuthEvent.Kind.LOGIN_FAILED, email, "Compte verrouillé", user)
             return Response({"detail": f"Trop de tentatives. Réessayez dans {wait} s."},
                             status=status.HTTP_429_TOO_MANY_REQUESTS)
         if not user.check_password(password):
+            AuthEvent.record(request, AuthEvent.Kind.LOGIN_FAILED, email, "Mot de passe incorrect", user)
             user.failed_logins += 1
             if user.failed_logins >= settings.LOGIN_MAX_FAILURES:
                 user.locked_until = timezone.now() + timedelta(minutes=settings.LOGIN_LOCK_MINUTES)
@@ -84,9 +100,11 @@ class LoginView(APIView):
             user.save(update_fields=["failed_logins", "locked_until"])
             return Response({"detail": GENERIC_ERROR}, status=status.HTTP_401_UNAUTHORIZED)
         if user.statut == Statut.SUSPENDU:
+            AuthEvent.record(request, AuthEvent.Kind.LOGIN_FAILED, email, "Compte suspendu", user)
             return Response({"detail": "Ce compte est suspendu. Contactez la Coordination STEP-Up."},
                             status=status.HTTP_403_FORBIDDEN)
         if user.statut == Statut.EN_ATTENTE:
+            AuthEvent.record(request, AuthEvent.Kind.LOGIN_FAILED, email, "Compte en attente de validation", user)
             return Response({"detail": "Votre compte est en attente de validation par le Super administrateur STEP-Up."},
                             status=status.HTTP_403_FORBIDDEN)
         user.failed_logins = 0
@@ -94,7 +112,7 @@ class LoginView(APIView):
         user.last_login = timezone.now()
         user.save(update_fields=["failed_logins", "locked_until", "last_login"])
         audit(request, "Connexion", user, actor=user)
-        return _tokens_response(user)
+        return _tokens_response(user, session=_open_session(request, user))
 
 
 class RefreshView(APIView):
@@ -111,12 +129,18 @@ class RefreshView(APIView):
             user = User.objects.get(pk=old["user_id"])
             if user.statut != Statut.ACTIF:
                 raise TokenError("inactive")
+            session = None
+            if old.get("sid"):
+                session = UserSession.objects.filter(sid=old["sid"], user=user, ended_at__isnull=True).first()
+                if session is None:
+                    raise TokenError("session revoked")
+                UserSession.objects.filter(pk=session.pk).update(last_seen=timezone.now())
             old.blacklist()
         except (TokenError, User.DoesNotExist, KeyError):
             resp = Response({"detail": "Session expirée."}, status=status.HTTP_401_UNAUTHORIZED)
             resp.delete_cookie(settings.REFRESH_COOKIE["key"], path=settings.REFRESH_COOKIE["path"])
             return resp
-        return _tokens_response(user)
+        return _tokens_response(user, session=session)
 
 
 class LogoutView(APIView):
@@ -127,7 +151,11 @@ class LogoutView(APIView):
         raw = request.COOKIES.get(settings.REFRESH_COOKIE["key"])
         if raw:
             try:
-                RefreshToken(raw).blacklist()
+                tok = RefreshToken(raw)
+                if tok.get("sid"):
+                    for s in UserSession.objects.filter(sid=tok["sid"]):
+                        s.end("Déconnexion")
+                tok.blacklist()
             except TokenError:
                 pass
         resp = Response(status=status.HTTP_204_NO_CONTENT)
@@ -160,7 +188,7 @@ class AdminUserViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
                        viewsets.GenericViewSet):
     serializer_class = AdminUserSerializer
     permission_classes = [IsSuperAdmin]
-    http_method_names = ["get", "patch", "head", "options"]
+    http_method_names = ["get", "patch", "post", "delete", "head", "options"]
 
     def get_queryset(self):
         qs = User.objects.all()
@@ -180,6 +208,82 @@ class AdminUserViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
         user = serializer.save()
         changes = [f"{k}: {before[k]} -> {getattr(user, k)}" for k in before if before[k] != getattr(user, k)]
         audit(self.request, "Compte modifié", user, ", ".join(changes))
+        if user.statut != Statut.ACTIF:
+            for s in user.sessions.filter(ended_at__isnull=True):
+                s.end("Compte " + user.get_statut_display().lower())
+
+    def destroy(self, request, *args, **kwargs):
+        """Suppression définitive (super administrateur) : ni soi-même, ni le dernier super administrateur."""
+        user = self.get_object()
+        if user.pk == request.user.pk:
+            return Response({"detail": "Vous ne pouvez pas supprimer votre propre compte."}, status=status.HTTP_400_BAD_REQUEST)
+        if user.role == Role.SUPERADMIN and not User.objects.filter(role=Role.SUPERADMIN, statut=Statut.ACTIF).exclude(pk=user.pk).exists():
+            return Response({"detail": "Impossible : c'est le dernier super administrateur actif."}, status=status.HTTP_400_BAD_REQUEST)
+        label = f"{user} <{user.email}>"
+        user.delete()
+        audit(request, "Compte supprimé définitivement", label)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"])
+    def unlock(self, request, pk=None):
+        user = self.get_object()
+        user.failed_logins, user.locked_until = 0, None
+        user.save(update_fields=["failed_logins", "locked_until"])
+        audit(request, "Compte déverrouillé", user)
+        return Response(AdminUserSerializer(user).data)
+
+
+class SecurityView(APIView):
+    """Vue « Sécurité & sessions » : tentatives refusées, personnes en ligne, comptes à traiter."""
+    permission_classes = [IsSuperAdmin]
+
+    def get(self, request):
+        try:
+            hours = max(1, min(int(request.query_params.get("hours", 24)), 24 * 90))
+        except ValueError:
+            hours = 24
+        now = timezone.now()
+        since, prev = now - timedelta(hours=hours), now - timedelta(hours=2 * hours)
+        ev = AuthEvent.objects.all()
+
+        def count(kind, a, b):
+            return ev.filter(kind=kind, at__gt=a, at__lte=b).count()
+
+        sessions = list(UserSession.objects.select_related("user").filter(Q(ended_at__isnull=True) | Q(ended_at__gt=since))[:300])
+        online = {s.user_id for s in sessions if s.online}
+        flagged = User.objects.filter(Q(statut__in=[Statut.SUSPENDU, Statut.EN_ATTENTE]) | Q(locked_until__gt=now))
+        return Response({
+            "hours": hours,
+            "summary": {"online": len(online),
+                        "login_failed": count("login_failed", since, now), "login_failed_prev": count("login_failed", prev, since),
+                        "signup_failed": count("signup_failed", since, now), "signup_failed_prev": count("signup_failed", prev, since),
+                        "locked": User.objects.filter(locked_until__gt=now).count(),
+                        "suspended": User.objects.filter(statut=Statut.SUSPENDU).count(),
+                        "pending": User.objects.filter(statut=Statut.EN_ATTENTE).count()},
+            "events": [{"id": e.pk, "at": e.at, "kind": e.kind, "email": e.email, "reason": e.reason, "ip": e.ip,
+                        "browser": e.browser, "os": e.os, "device": e.device, "user_id": e.user_id}
+                       for e in ev.filter(at__gt=since)[:300]],
+            "sessions": [{"sid": str(s.sid), "user_id": s.user_id, "user": str(s.user), "email": s.user.email, "role": s.user.role,
+                          "started_at": s.started_at, "last_seen": s.last_seen, "ended_at": s.ended_at, "end_reason": s.end_reason,
+                          "online": s.online, "duration_minutes": s.duration_minutes, "ip": s.ip,
+                          "browser": s.browser, "os": s.os, "device": s.device} for s in sessions],
+            "accounts": [{"id": u.pk, "email": u.email, "name": str(u), "role": u.role, "statut": u.statut,
+                          "locked_until": u.locked_until} for u in flagged[:200]],
+        })
+
+
+class SessionRevokeView(APIView):
+    permission_classes = [IsSuperAdmin]
+
+    def post(self, request, sid):
+        sess = UserSession.objects.filter(sid=sid).select_related("user").first()
+        if sess is None:
+            return Response({"detail": "Session introuvable."}, status=status.HTTP_404_NOT_FOUND)
+        if str(request.auth.get("sid")) == str(sess.sid):
+            return Response({"detail": "Impossible de révoquer votre propre session."}, status=status.HTTP_400_BAD_REQUEST)
+        sess.end(f"Révoquée par {request.user}")
+        audit(request, "Session révoquée", sess.user, f"{sess.browser} · {sess.os}")
+        return Response({"detail": "Session révoquée."})
 
 
 class AuditLogView(APIView):

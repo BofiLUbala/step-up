@@ -115,6 +115,34 @@
     if (s) (remember ? localStorage : sessionStorage).setItem(SKEY, JSON.stringify(s));
   }
 
+  /* ── Journal de sécurité et sessions ──
+     Tentatives échouées (connexion, inscription), sessions ouvertes avec appareil,
+     navigateur et durée. Le mot de passe saisi n'est JAMAIS enregistré : seuls
+     l'identifiant tapé et le motif du refus le sont. */
+  function device(ua = navigator.userAgent) {
+    const browser = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /SamsungBrowser/.test(ua) ? "Samsung Internet"
+      : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Autre";
+    const os = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad|iPod/.test(ua) ? "iOS" : /Mac OS X/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "Autre";
+    const kind = /iPad|Tablet/.test(ua) ? "Tablette" : /Mobi|Android|iPhone/.test(ua) ? "Mobile" : "Ordinateur";
+    return { browser, os, device: kind };
+  }
+  function secLog(kind, email, reason, userId = null) {
+    db.authEvents = db.authEvents || [];
+    db.authEvents.unshift(Object.assign({ id: uid("ev"), at: now(), kind, email: String(email || "").trim().toLowerCase().slice(0, 120), reason, userId }, device()));
+    db.authEvents = db.authEvents.slice(0, 500);
+    save();
+  }
+  function startSession(u, remember, via = "local") {
+    db.sessions = db.sessions || [];
+    const sid = uid("ss");
+    db.sessions.unshift(Object.assign({ id: sid, userId: u.id, startedAt: now(), lastSeen: now(), endedAt: null, endReason: "", via }, device()));
+    db.sessions = db.sessions.slice(0, 300);
+    save();
+    setSession({ userId: u.id, at: now(), sid, via }, remember);
+    return sid;
+  }
+  const sessionOf = (sid) => (db.sessions || []).find((x) => x.id === sid);
+
   const name = (u) => u ? ((u.role === "entreprise" || u.role === "universite") && u.org ? u.org : `${u.prenom} ${u.nom}`) : "";
   const user = (id) => db.users.find((u) => u.id === id);
   const byEmail = (e) => db.users.find((u) => u.email.toLowerCase() === String(e).trim().toLowerCase());
@@ -123,6 +151,8 @@
     const s = getSession(); if (!s) return null;
     const u = user(s.userId);
     if (!u || u.statut !== "actif") { setSession(null); return null; }
+    const ss = s.sid && sessionOf(s.sid);
+    if (ss && ss.endedAt) { setSession(null); return null; } // session révoquée par un administrateur
     return u;
   }
   function audit(action, target, detail = "") {
@@ -152,8 +182,9 @@
     const u = byEmail(email);
     // Verrou par compte, conservé avec le compte (et non plus seulement dans l'onglet) : 5 échecs → 5 min.
     const lock = u && (u.lock || { n: 0, until: 0 });
-    if (lock && lock.until > Date.now()) return { ok: false, err: `Trop de tentatives. Réessayez dans ${Math.ceil((lock.until - Date.now()) / 1000)} s.` };
+    if (lock && lock.until > Date.now()) { secLog("login_fail", email, "Compte verrouillé", u.id); return { ok: false, err: `Trop de tentatives. Réessayez dans ${Math.ceil((lock.until - Date.now()) / 1000)} s.` }; }
     if (!u || !(await checkPw(pw, u))) {
+      secLog("login_fail", email, u ? "Mot de passe incorrect" : "Compte inconnu", u ? u.id : null);
       f.n++; if (f.n >= 5) { f.until = Date.now() + 30000; f.n = 0; }
       sessionStorage.setItem(FKEY, JSON.stringify(f));
       if (u) {
@@ -163,15 +194,29 @@
       return { ok: false, err: "E-mail ou mot de passe incorrect." };
     }
     sessionStorage.removeItem(FKEY); u.lock = { n: 0, until: 0 };
-    if (u.statut === "suspendu") return { ok: false, err: "Ce compte est suspendu. Contactez la Coordination STEP-Up." };
-    if (u.statut === "en_attente") return { ok: false, err: "Votre compte est en attente de validation par le Super administrateur STEP-Up." };
+    if (u.statut === "suspendu") { secLog("login_fail", email, "Compte suspendu", u.id); return { ok: false, err: "Ce compte est suspendu. Contactez la Coordination STEP-Up." }; }
+    if (u.statut === "en_attente") { secLog("login_fail", email, "Compte en attente de validation", u.id); return { ok: false, err: "Votre compte est en attente de validation par le Super administrateur STEP-Up." }; }
     u.lastLogin = now(); save();
-    setSession({ userId: u.id, at: now() }, remember);
+    startSession(u, remember);
     return { ok: true, user: u };
   }
-  function logout() { setSession(null); }
+  function logout() {
+    const s = getSession(), ss = s && s.sid && sessionOf(s.sid);
+    if (ss && !ss.endedAt) { ss.endedAt = now(); ss.endReason = "Déconnexion"; save(); }
+    setSession(null);
+  }
+  /** Signal d'activité (appelé périodiquement par l'interface) : met à jour « dernière activité ». */
+  function touch() {
+    const s = getSession(), ss = s && s.sid && sessionOf(s.sid);
+    if (ss && !ss.endedAt && Date.now() - new Date(ss.lastSeen).getTime() > 25000) { ss.lastSeen = now(); save(); }
+  }
 
   async function register(d, pw) {
+    const r = await registerCore(d, pw);
+    if (!r.ok) secLog("signup_fail", d && d.email, r.err);
+    return r;
+  }
+  async function registerCore(d, pw) {
     if (!db.settings.inscriptions) return { ok: false, err: "Les inscriptions sont fermées pour le moment." };
     if (!validEmail(d.email)) return { ok: false, err: "Adresse e-mail invalide.", field: "email" };
     if (byEmail(d.email)) return { ok: false, err: "Un compte existe déjà avec cette adresse e-mail.", field: "email" };
@@ -278,12 +323,47 @@
     });
     save(); return { n, skipped };
   }
+  const ONLINE_MS = 2 * 60000; // en ligne = activité dans les 2 dernières minutes
+  const Security = {
+    device, log: secLog, startSession, touch, ONLINE_MS,
+    overview(hours = 24) {
+      requireAdmin();
+      const since = Date.now() - hours * 3600e3, prev = since - hours * 3600e3, ts = (x) => new Date(x).getTime();
+      const ev = db.authEvents || [], ss = db.sessions || [];
+      const inWin = (k, a, b) => ev.filter((e) => e.kind === k && ts(e.at) > a && ts(e.at) <= b).length;
+      const sessions = ss.map((x) => Object.assign({}, x, { user: user(x.userId) || null,
+        online: !x.endedAt && Date.now() - ts(x.lastSeen) < ONLINE_MS,
+        durationMin: Math.max(0, Math.round(((x.endedAt ? ts(x.endedAt) : ts(x.lastSeen)) - ts(x.startedAt)) / 60000)) }));
+      const locked = db.users.filter((u) => u.lock && u.lock.until > Date.now());
+      return {
+        summary: { online: new Set(sessions.filter((x) => x.online).map((x) => x.userId)).size,
+          loginFails: inWin("login_fail", since, Date.now()), loginFailsPrev: inWin("login_fail", prev, since),
+          signupFails: inWin("signup_fail", since, Date.now()), signupFailsPrev: inWin("signup_fail", prev, since),
+          locked: locked.length, suspended: db.users.filter((u) => u.statut === "suspendu").length,
+          pending: db.users.filter((u) => u.statut === "en_attente").length },
+        events: ev.filter((e) => ts(e.at) > since).map((e) => Object.assign({}, e, { account: byEmail(e.email) || null })),
+        sessions: sessions.filter((x) => !x.endedAt || ts(x.endedAt) > since),
+        accounts: db.users.filter((u) => u.statut !== "actif" || (u.lock && u.lock.until > Date.now())),
+      };
+    },
+    unlock(id) {
+      requireAdmin(); const u = user(id); if (!u) return { ok: false, err: "Compte introuvable." };
+      u.lock = { n: 0, until: 0 }; save(); audit("Compte déverrouillé", name(u)); return { ok: true };
+    },
+    revoke(sid) {
+      const a = requireAdmin(), ss = sessionOf(sid); if (!ss) return { ok: false, err: "Session introuvable." };
+      const cur = getSession(); if (cur && cur.sid === sid) return { ok: false, err: "Impossible de révoquer votre propre session." };
+      if (!ss.endedAt) { ss.endedAt = now(); ss.endReason = "Révoquée par " + name(a); save(); audit("Session révoquée", name(user(ss.userId)), `${ss.browser} · ${ss.os}`); }
+      return { ok: true };
+    },
+  };
   function deleteUsers(ids) {
     requireAdmin(); const me = current(); let n = 0, skipped = 0;
     ids.forEach((id) => {
       const u = user(id); if (!u) return;
       if (u.id === me.id || (u.role === "superadmin" && admins().length <= 1)) { skipped++; return; }
       db.users = db.users.filter((x) => x.id !== id); n++;
+      (db.sessions || []).forEach((x) => { if (x.userId === id && !x.endedAt) { x.endedAt = now(); x.endReason = "Compte supprimé"; } });
       if (db.cvs) delete db.cvs[id]; // le CV et sa page publique disparaissent avec le compte
       if (db.applications) db.applications = db.applications.filter((a) => a.student_id !== id); // ses candidatures aussi
       audit("Compte supprimé", name(u), u.email);
@@ -1809,7 +1889,7 @@
     CONFIG, ROLES, STATUTS, PROVIDERS, DEMO_ACCOUNTS: ["admin@stepup.example", "coordination@stepup.example", "grace.mbuyi@example.com", "rh@horizon-finance.example", "stages@unikin.example", "patrick.kabongo@example.com"], DEMO_PASSWORD,
     ready, get db() { return db; }, save, name, user, byEmail, current, session: getSession,
     login, logout, register, forgot, pwIssues, pwScore, validEmail,
-    createUser, updateUser, setStatus, deleteUsers, resetPassword, changePassword, impersonate, stopImpersonating, nextSuId,
+    createUser, updateUser, setStatus, deleteUsers, Security, resetPassword, changePassword, impersonate, stopImpersonating, nextSuId,
     audit, Mail, Msg, detectProvider, resetDemo, CV, slugify, Jobs, Ref, Agenda, Cohorte, Stage, Interns, Threads, Companies, Requests, News, Valve, Files,
   };
   window.SU = api;
