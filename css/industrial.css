@@ -171,3 +171,16 @@ html[data-mode="reading"] p,html[data-mode="reading"] li{max-width:72ch}
   .kpi,.ind-card{break-inside:avoid}
 }
 @media (prefers-reduced-motion:reduce){.ind-bar h2 i{animation:none}.funnel .bar i{transition:none}}
+
+/* ── Téléphone : indicatif pays + numéro (js/phone.js) ── */
+.tel-wrap{display:flex;align-items:stretch;width:100%}
+.tel-cc-box{position:relative;flex:none;display:inline-flex;align-items:center;gap:4px;min-width:92px;padding:0 26px 0 10px;border:1px solid var(--frost);border-right:0;border-radius:var(--r) 0 0 var(--r);background:var(--mist);font-size:14px;color:var(--ink);white-space:nowrap}
+.tel-cc-box::after{content:"";position:absolute;right:10px;top:50%;width:6px;height:6px;border-right:1.5px solid var(--steel);border-bottom:1.5px solid var(--steel);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.tel-cc-box:focus-within{outline:2px solid var(--indigo);outline-offset:-1px;z-index:1}
+.tel-cc-box .tel-cc{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.tel-wrap .input{flex:1;min-width:0;border-radius:0 var(--r) var(--r) 0}
+.tel-wrap.bad .input,.tel-wrap.bad .tel-cc-box{border-color:var(--err)}
+.tel-msg{display:block;font-size:12px;margin-top:4px}
+.tel-msg:empty{display:none}
+.tel-msg.ko{color:var(--err)}
+html[data-mode="reading"] .tel-cc-box{background:#EFE6D3}

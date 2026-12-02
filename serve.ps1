@@ -5,7 +5,8 @@ param([int]$Port = 5173, [switch]$Open, [string]$Page = "")
 $root = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\') + '\'
 $types = @{ '.html'='text/html; charset=utf-8'; '.css'='text/css; charset=utf-8'; '.js'='application/javascript; charset=utf-8';
             '.json'='application/json'; '.svg'='image/svg+xml'; '.png'='image/png'; '.jpg'='image/jpeg'; '.ico'='image/x-icon';
-            '.md'='text/plain; charset=utf-8'; '.txt'='text/plain; charset=utf-8'; '.sql'='text/plain; charset=utf-8' }
+            '.md'='text/plain; charset=utf-8'; '.txt'='text/plain; charset=utf-8'; '.sql'='text/plain; charset=utf-8';
+            '.webp'='image/webp'; '.gif'='image/gif'; '.jpeg'='image/jpeg'; '.pdf'='application/pdf'; '.woff2'='font/woff2'; '.webmanifest'='application/manifest+json' }
 
 # En-têtes de sécurité envoyés avec chaque réponse.
 # 'unsafe-inline' reste nécessaire tant que les pages contiennent des <script> et des style="" en ligne.

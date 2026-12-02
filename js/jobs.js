@@ -106,7 +106,7 @@
         <div id="bkSite" class="bk-g"><div class="field" style="grid-column:1/-1"><label for="bkA">Adresse précise (siège, bureau) <span class="cb-req">*</span></label><input class="input" id="bkA" value="${esc(L.adresse || "")}" placeholder="Avenue, numéro, commune, ville"></div>
           <div class="field"><label for="bkR">Salle / étage</label><input class="input" id="bkR" value="${esc(L.salle || "")}" placeholder="Ex. 3e étage, salle B"></div>
           <div class="field"><label for="bkC">Personne à contacter <span class="cb-req">*</span></label><input class="input" id="bkC" value="${esc(L.contact || "")}"></div>
-          <div class="field"><label for="bkT">Téléphone du contact</label><input class="input" id="bkT" value="${esc(L.contact_tel || "")}" placeholder="+243"></div></div>
+          <div class="field"><label for="bkT">Téléphone du contact</label><input class="input" id="bkT" type="tel" value="${esc(L.contact_tel || "")}" placeholder="+243"></div></div>
         <div id="bkVisio" class="field" hidden><label for="bkL">Lien de visioconférence <span class="cb-req">*</span></label><input class="input" id="bkL" type="url" value="${esc(L.lien || "")}" placeholder="https://"></div></div>
       <div class="field" style="margin-top:14px"><div style="display:flex;justify-content:space-between;gap:8px"><label for="bkN">Note de convocation <span class="cb-req">*</span></label><button type="button" class="lnk" id="bkTpl" style="font-size:12px">Insérer un modèle</button></div>
         <textarea class="input" id="bkN" rows="3" style="min-height:80px" placeholder="Documents à apporter, tenue, déroulé, personne à demander…">${esc(prev ? prev.note : "")}</textarea></div>

@@ -121,6 +121,8 @@
     "Demandes d’autorisation de stage": "Internship authorisation requests", "Demandes d’autorisation": "Authorisation requests",
     "Candidatures à compléter": "Applications to complete", "Mot de passe temporaire à changer": "Temporary password to change",
     "API Django · données serveur": "Django API · server data",
+    "Indicatif du pays": "Country calling code", "Numéro attendu": "Expected number", "ou": "or",
+    "chiffres après l’indicatif": "digits after the code", "Numéro incomplet ou trop long.": "Number incomplete or too long.",
     "Les étudiants et entreprises peuvent créer un compte depuis la page de connexion.": "Students and companies can create an account from the sign-in page.",
     "Les nouveaux comptes entreprise restent « en attente » jusqu’à validation.": "New company accounts stay “pending” until approved.",
     "Remettre tous les comptes, messages et le journal à l’état initial. Vous serez déconnecté.": "Reset all accounts, messages and the log to their initial state. You will be signed out.", "Mes candidatures": "My applications", "Candidatures reçues": "Received applications",

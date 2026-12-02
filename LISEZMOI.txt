@@ -99,6 +99,23 @@ CANDIDATURES (ÉTUDIANT → COORDINATION → ENTREPRISE)
     la passer en examen, planifier un entretien, retenir ou non.
     Seules les candidatures validées par la Coordination y apparaissent.
 
+API SECURISEE (DJANGO + JWT), FACULTATIVE
+  1. Une seule fois : double-cliquez sur « backend\Installer l API.cmd »
+     (Python 3.12+ requis ; installe les dépendances, la base et les comptes).
+  2. Ensuite, « Lancer STEP-Up.cmd » démarre automatiquement l'API et le site.
+  Avec l'API, la connexion et l'inscription sont vérifiées par le serveur
+  (mot de passe : 8 caractères minimum avec lettres et chiffres, verrouillage
+  après 5 échecs). Sans l'API, tout fonctionne en mode local.
+
+TÉLÉPHONE
+  Les champs téléphone proposent l'indicatif du pays (RD Congo par défaut,
+  ou le pays choisi dans le formulaire). Tapez « +33… » ou collez un numéro :
+  le pays est reconnu automatiquement ; « 0812… » devient « +243 812… ».
+
+LANGUE, MODE LECTURE, TABLEAU DE BORD
+  Barre du haut de l'espace connecté : FR/EN, mode lecture, plein écran,
+  panneau de contrôle (alertes, actions rapides). Voir docs/RAPPORT-AUDIT-SECURITE.md.
+
 PAGES
   Démo mobile ............ http://localhost:5173/presentation-mobile.html
   Site public ............ http://localhost:5173/

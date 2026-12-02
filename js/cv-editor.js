@@ -84,7 +84,10 @@
       $("#pvInfo").textContent = `Aperçu en direct · ${C.TEMPLATES[cv.template]} · A4`;
       $("#pvPages").textContent = pages + (pages > 1 ? " pages" : " page");
     }
-    const ro = new ResizeObserver(() => fit()); ro.observe(pvEl);
+    // fit() redimensionne l'aperçu observé : on le décale d'une image pour éviter la boucle
+    // « ResizeObserver loop completed with undelivered notifications ».
+    let fitRaf = 0;
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(fit); }); ro.observe(pvEl);
     pvEl.addEventListener("click", (e) => { if (e.target.closest("[data-photo-slot]")) photoAction(); });
 
     /* ═════ barre : modèle + couleur ═════ */

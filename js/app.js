@@ -678,7 +678,7 @@
       ${isNew ? "" : `<div style="display:flex;gap:14px;align-items:center">${avatar(u, "lg")}<div><b style="font-weight:400;font-size:18px">${esc(SU.name(u))}</b><div style="margin-top:6px;display:flex;gap:6px">${tagRole(u.role)}${tagStat(u.statut)}</div></div></div>`}
       <div class="grid2"><div class="field"><label for="dPre">Prénom</label><input class="input" id="dPre" value="${esc(u.prenom)}"></div><div class="field"><label for="dNom">Nom</label><input class="input" id="dNom" value="${esc(u.nom)}"></div></div>
       <div class="field"><label for="dEmail">Adresse e-mail</label><input class="input" id="dEmail" type="email" value="${esc(u.email)}"><span class="hint">Identifiant de connexion et adresse d’envoi de la messagerie.</span></div>
-      <div class="field"><label for="dTel">Téléphone</label><input class="input" id="dTel" value="${esc(u.tel)}" placeholder="+243"></div>
+      <div class="field"><label for="dTel">Téléphone</label><input class="input" id="dTel" type="tel" value="${esc(u.tel)}" placeholder="+243"></div>
       <div class="grid2">
         <div class="field"><label for="dRole">Rôle</label><select class="input" id="dRole">${Object.entries(SU.ROLES).map(([k, l]) => `<option value="${k}" ${u.role === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="field"><label for="dStat">Statut</label><select class="input" id="dStat" ${self ? "disabled" : ""}>${Object.entries(SU.STATUTS).map(([k, l]) => `<option value="${k}" ${u.statut === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>

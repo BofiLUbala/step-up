@@ -144,7 +144,7 @@
       label: (o.labels && o.labels.country) || "Pays", required: o.required, strict: true, placeholder: "Rechercher un pays…", hint: o.countryHint || "",
       requiredMsg: "Choisissez un pays.", strictMsg: "Choisissez un pays dans la liste.",
       items: (q) => rank(countryItems(), q, 40), labelOf: (iso) => { const c = Ref.country(iso); return c ? `${Ref.flag(iso)} ${c.name}` : ""; }, value: o.country || null,
-      onChange: (iso) => { city.set(null); city.setDisabled(!iso); city.refresh(); if (iso && o.autoFocusCity !== false && document.activeElement === country.input) setTimeout(() => city.focus(), 0); o.onChange && o.onChange(api.get()); },
+      onChange: (iso) => { syncIso(iso); city.set(null); city.setDisabled(!iso); city.refresh(); if (iso && o.autoFocusCity !== false && document.activeElement === country.input) setTimeout(() => city.focus(), 0); o.onChange && o.onChange(api.get()); },
     });
     const city = Combo(root.querySelector(".ccs-v"), {
       label: (o.labels && o.labels.city) || "Ville", required: o.required, placeholder: "Rechercher ou saisir une ville…", requiredMsg: "Indiquez une ville.",
@@ -156,9 +156,12 @@
       value: o.city || null, disabled: !o.country,
       onChange: () => o.onChange && o.onChange(api.get()),
     });
+    // Expose le pays choisi aux autres champs (ex. indicatif téléphonique, js/phone.js)
+    function syncIso(iso) { if (iso) root.dataset.isoCountry = iso; else delete root.dataset.isoCountry; root.dispatchEvent(new CustomEvent("su:country", { detail: iso, bubbles: true })); }
+    if (o.country) root.dataset.isoCountry = o.country;
     const api = {
       get: () => ({ country: country.get(), city: city.get() }),
-      set(v) { country.set(v && v.country); city.setDisabled(!(v && v.country)); city.set(v && v.city); },
+      set(v) { country.set(v && v.country); syncIso(v && v.country); city.setDisabled(!(v && v.country)); city.set(v && v.city); },
       validate() { return country.validate() || city.validate(); },
       persistCity() { const v = api.get(); if (v.country && v.city) Ref.addCity(v.country, v.city); },
       focus: () => country.focus(),
