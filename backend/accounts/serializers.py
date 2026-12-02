@@ -1,0 +1,100 @@
+from django.contrib.auth import password_validation
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework import serializers
+
+from .models import SELF_SERVICE_ROLES, Role, Statut, User
+
+PUBLIC_FIELDS = ("id", "email", "first_name", "last_name", "role", "statut", "organisation",
+                 "telephone", "pays", "ville", "universite", "su_id", "date_joined", "last_login")
+
+
+def _check_password(password, user):
+    try:
+        password_validation.validate_password(password, user)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError(list(exc.messages))
+
+
+class UserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = PUBLIC_FIELDS
+        read_only_fields = ("id", "email", "role", "statut", "su_id", "date_joined", "last_login")
+
+
+class RegisterSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
+    password_confirm = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
+    role = serializers.ChoiceField(choices=[(r.value, r.label) for r in SELF_SERVICE_ROLES])
+
+    class Meta:
+        model = User
+        fields = ("email", "first_name", "last_name", "role", "organisation", "telephone", "pays", "ville",
+                  "universite", "password", "password_confirm")
+        extra_kwargs = {"first_name": {"required": True, "allow_blank": False},
+                        "last_name": {"required": True, "allow_blank": False}}
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Un compte existe déjà avec cette adresse e-mail.")
+        return value
+
+    def validate(self, attrs):
+        if attrs["password"] != attrs.pop("password_confirm"):
+            raise serializers.ValidationError({"password_confirm": "Les mots de passe ne correspondent pas."})
+        if attrs["role"] == Role.ENTREPRISE and not attrs.get("organisation", "").strip():
+            raise serializers.ValidationError({"organisation": "Indiquez le nom de l'entreprise."})
+        candidate = User(**{k: v for k, v in attrs.items() if k != "password"})
+        try:
+            _check_password(attrs["password"], candidate)
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"password": exc.detail})
+        return attrs
+
+    def create(self, data):
+        pw = data.pop("password")
+        # Les comptes entreprise attendent la validation du super administrateur.
+        data["statut"] = Statut.EN_ATTENTE if data["role"] == Role.ENTREPRISE else Statut.ACTIF
+        return User.objects.create_user(password=pw, **data)
+
+
+class LoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(trim_whitespace=False, max_length=128)
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    old_password = serializers.CharField(trim_whitespace=False, max_length=128)
+    new_password = serializers.CharField(trim_whitespace=False, max_length=128)
+    new_password_confirm = serializers.CharField(trim_whitespace=False, max_length=128)
+
+    def validate(self, attrs):
+        user = self.context["request"].user
+        if not user.check_password(attrs["old_password"]):
+            raise serializers.ValidationError({"old_password": "Mot de passe actuel incorrect."})
+        if attrs["new_password"] != attrs["new_password_confirm"]:
+            raise serializers.ValidationError({"new_password_confirm": "Les mots de passe ne correspondent pas."})
+        try:
+            _check_password(attrs["new_password"], user)
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"new_password": exc.detail})
+        return attrs
+
+
+class AdminUserSerializer(serializers.ModelSerializer):
+    """Édition par le super administrateur : rôle et statut modifiables."""
+
+    class Meta:
+        model = User
+        fields = PUBLIC_FIELDS
+        read_only_fields = ("id", "email", "date_joined", "last_login")
+
+    def validate(self, attrs):
+        inst = self.instance
+        if inst is not None and inst.role == Role.SUPERADMIN:
+            demote = attrs.get("role", inst.role) != Role.SUPERADMIN or attrs.get("statut", inst.statut) != Statut.ACTIF
+            others = User.objects.filter(role=Role.SUPERADMIN, statut=Statut.ACTIF).exclude(pk=inst.pk).exists()
+            if demote and not others:
+                raise serializers.ValidationError("Impossible : c'est le dernier super administrateur actif.")
+        return attrs

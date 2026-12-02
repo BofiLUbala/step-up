@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="stepup-api" content="http://localhost:8000/api">
 <title>Mon espace · STEP-Up</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -278,6 +279,8 @@ a.card:hover,.card.click:hover{border-color:var(--lavender);transform:translateY
   .pager{flex-wrap:wrap}
 }
 </style>
+<!-- Thème industriel : chargé après les styles intégrés pour pouvoir les surcharger -->
+<link rel="stylesheet" href="css/industrial.css">
 </head>
 <body class="boot">
 <div class="imp" id="imp" hidden></div>
@@ -305,8 +308,11 @@ a.card:hover,.card.click:hover{border-color:var(--lavender);transform:translateY
 <div class="scrim" id="scrim"></div>
 <nav class="tabbar" id="tabbar" aria-label="Navigation mobile"></nav>
 <div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="js/i18n.js"></script>
 <script src="js/ref-data.js"></script>
 <script src="js/store.js"></script>
+<script src="js/api.js"></script>
+<script src="js/pw-live.js"></script>
 <script src="js/ref.js"></script>
 <script src="js/cohorte.js"></script>
 <script src="js/cv-core.js"></script>
@@ -315,5 +321,7 @@ a.card:hover,.card.click:hover{border-color:var(--lavender);transform:translateY
 <script src="js/stages.js"></script>
 <script src="js/news.js"></script>
 <script src="js/app.js"></script>
+<script src="js/dash3d.js"></script>
+<script src="js/industrial.js"></script>
 </body>
 </html>

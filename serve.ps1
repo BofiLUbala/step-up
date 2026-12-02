@@ -11,7 +11,7 @@ $types = @{ '.html'='text/html; charset=utf-8'; '.css'='text/css; charset=utf-8'
 # 'unsafe-inline' reste nécessaire tant que les pages contiennent des <script> et des style="" en ligne.
 $csp = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; " +
        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; " +
-       "img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; " +
+       "img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'self' data: blob: http://localhost:8000 http://127.0.0.1:8000; object-src 'none'; " +
        "base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 $secHeaders = [ordered]@{
   'Content-Security-Policy' = $csp
@@ -22,10 +22,12 @@ $secHeaders = [ordered]@{
   'Cache-Control'           = 'no-store'
 }
 
-# Fichiers internes jamais servis : scripts de lancement et dossiers/fichiers cachés (.claude, .git…).
+# Fichiers internes jamais servis : dossiers/fichiers cachés (.claude, .git, .venv…), code et base du
+# backend Django (db.sqlite3 contient les hachés des mots de passe), sorties d'analyse, scripts et sources.
 function Test-Blocked([string]$rel) {
   if ($rel -match '(^|[\\/])\.') { return $true }
-  return @('.ps1', '.cmd', '.bat', '.psm1') -contains [IO.Path]::GetExtension($rel).ToLower()
+  if ($rel -match '^(backend|graphify-out|node_modules)([\\/]|$)') { return $true }
+  return @('.ps1', '.cmd', '.bat', '.psm1', '.py', '.pyc', '.sqlite3', '.db', '.env', '.log', '.key', '.pem') -contains [IO.Path]::GetExtension($rel).ToLower()
 }
 
 # Cherche un port libre à partir de $Port

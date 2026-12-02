@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="stepup-api" content="http://localhost:8000/api">
 <title>Connexion · STEP-Up</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -70,6 +71,7 @@ form{display:grid;gap:18px}
 @keyframes draw{to{stroke-dashoffset:0}}
 @media (max-width:900px){.auth{grid-template-columns:1fr}.side{min-height:auto;padding-bottom:28px}.mini-stairs{display:none}.side h1{font-size:40px}.side p{font-size:16px}}
 </style>
+<link rel="stylesheet" href="css/industrial.css">
 </head>
 <body>
 <div class="auth">
@@ -119,7 +121,7 @@ form{display:grid;gap:18px}
         <p class="sub">Choisissez votre profil. Les comptes Coordination sont créés par l’administration.</p>
         <div class="roles">
           <button class="role-card" data-role="etudiant"><span class="ri"><svg class="ico" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5L2 9z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg></span><div><b>Étudiant ou jeune diplômé</b><span>Candidater à la Cohorte, postuler aux offres, déposer des projets.</span></div><svg class="ha" viewBox="0 0 10 10"><path class="l" d="M0 5h7"/><path class="t" d="M1 1l4 4-4 4"/></svg></button>
-          <button class="role-card" data-role="entreprise"><span class="ri"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="1"/><path d="M8 7V4h8v3M3 12h18"/></svg></span><div><b>Entreprise partenaire</b><span>Publier des offres, recevoir des short-lists. Validation par la Coordination.</span></div><svg class="ha" viewBox="0 0 10 10"><path class="l" d="M0 5h7"/><path class="t" d="M1 1l4 4-4 4"/></svg></button>
+          <button class="role-card" data-role="entreprise"><span class="ri"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="1"/><path d="M8 7V4h8v3M3 12h18"/></svg></span><div><b>Entreprise partenaire</b><span>Publier des offres, recevoir des short-lists. Validation par le Super administrateur.</span></div><svg class="ha" viewBox="0 0 10 10"><path class="l" d="M0 5h7"/><path class="t" d="M1 1l4 4-4 4"/></svg></button>
         </div>
       </section>
 
@@ -183,8 +185,11 @@ form{display:grid;gap:18px}
 </div>
 <div class="toasts" id="toasts"></div>
 
+<script src="js/i18n.js"></script>
 <script src="js/ref-data.js"></script>
 <script src="js/store.js"></script>
+<script src="js/api.js"></script>
+<script src="js/pw-live.js"></script>
 <script src="js/ref.js"></script>
 <script>
 (async () => {
@@ -340,5 +345,7 @@ form{display:grid;gap:18px}
   })(0);
 })();
 </script>
+<button type="button" class="lang-fab" data-lang-btn onclick="window.SUi18n&&SUi18n.toggle()">FR</button>
+<style>.lang-fab{position:fixed;top:14px;right:14px;z-index:80;height:34px;min-width:44px;border:1px solid var(--frost);border-radius:6px;background:#fff;color:var(--ink);font:500 12px/1 var(--font);cursor:pointer}.lang-fab:hover{border-color:var(--indigo);color:var(--indigo)}</style>
 </body>
 </html>

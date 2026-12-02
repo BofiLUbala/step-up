@@ -1,0 +1,18 @@
+import os
+
+from django.conf import settings
+from django.contrib import admin
+from django.urls import include, path
+
+urlpatterns = [
+    path("api/auth/", include("accounts.urls")),
+    path("api/messages/", include("messaging.urls")),
+    path("api/", include("jobs.urls")),
+    path("api/dashboard/", include("dashboard.urls")),
+]
+
+# Interface /admin de Django : active en développement ; en production, désactivée sauf si
+# DJANGO_ADMIN_URL définit un chemin non devinable (à protéger en plus par VPN / liste d'IP).
+ADMIN_URL = os.environ.get("DJANGO_ADMIN_URL", "admin/" if settings.DEBUG else "")
+if ADMIN_URL:
+    urlpatterns.insert(0, path(ADMIN_URL.strip("/") + "/", admin.site.urls))

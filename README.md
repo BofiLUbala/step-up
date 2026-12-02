@@ -30,3 +30,9 @@ Toutes les données vivent dans le `localStorage` du navigateur (`js/store.js`).
   - `POST /mail/send` `{ via, from, to[], subject, text }` → Gmail API `users.messages.send`, Microsoft Graph `/me/sendMail`, ou relais SMTP STEP-Up (`Reply-To` = adresse de l’utilisateur).
   Les jetons OAuth restent sur le serveur, jamais dans le navigateur.
 - **Actualités et e-Valve** : les fichiers (avis PDF/JPEG, couvertures) sont stockés dans IndexedDB (`SU.Files`). Le contrôle d’accès de la Student Valve doit être appliqué par le serveur. Le schéma, les politiques RLS et les endpoints sont décrits dans `docs/actualites-evalve/API.md`.
+
+## Backend Django + JWT (nouveau)
+
+Le dossier `backend/` contient l'API Django REST Framework : authentification JWT (accès en mémoire, rafraîchissement en cookie HttpOnly), règles de mot de passe, verrouillage, rôles, messagerie, offres, candidatures et tableau de bord. Quand l'API tourne sur `http://localhost:8000`, la connexion et l'inscription passent par elle ; sinon le prototype reste en mode local.
+
+Démarrage, tests, test d'intrusion et résultats : voir [docs/RAPPORT-AUDIT-SECURITE.md](docs/RAPPORT-AUDIT-SECURITE.md).

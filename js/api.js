@@ -1,0 +1,139 @@
+/* ─────────────────────────────────────────────────────────────
+   STEP-Up · client de l'API Django REST (JWT)
+   · Jeton d'accès : en mémoire uniquement (jamais dans localStorage).
+   · Jeton de rafraîchissement : cookie HttpOnly posé par l'API (illisible ici).
+   · Si l'API répond, la connexion et l'inscription passent par elle (mots de passe
+     vérifiés côté serveur, verrouillage, JWT). Si elle est injoignable, le prototype
+     garde son mode local (navigateur) pour la démonstration.
+   Adresse : <meta name="stepup-api" content="http://localhost:8000/api"> ou window.STEPUP_API.
+   ───────────────────────────────────────────────────────────── */
+(function () {
+  const meta = document.querySelector('meta[name="stepup-api"]');
+  const BASE = (window.STEPUP_API || (meta && meta.content) || "http://localhost:8000/api").replace(/\/$/, "");
+  const PROBE_KEY = "stepup.api.probe";
+  let access = null;     // JWT d'accès, mémoire uniquement
+  let probing = null;
+
+  async function call(path, { method = "GET", body, auth = false, timeout = 8000 } = {}) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout);
+    const headers = { Accept: "application/json" };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (auth && access) headers.Authorization = "Bearer " + access;
+    try {
+      const r = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+        credentials: "include", signal: ctl.signal, cache: "no-store" });
+      const data = r.status === 204 ? {} : await r.json().catch(() => ({}));
+      return { ok: r.ok, status: r.status, data };
+    } catch (e) {
+      return { ok: false, status: 0, data: {}, network: true };
+    } finally { clearTimeout(timer); }
+  }
+  // Première erreur lisible d'une réponse DRF ({"detail": …} ou {"champ": ["…"]})
+  function firstError(data) {
+    if (!data) return "Erreur inconnue.";
+    if (typeof data.detail === "string") return data.detail;
+    for (const v of Object.values(data)) {
+      const msg = Array.isArray(v) ? v[0] : typeof v === "string" ? v : null;
+      if (msg) return msg;
+    }
+    return "Requête refusée.";
+  }
+
+  const Api = {
+    base: BASE,
+    get connected() { return !!access; },
+    /** L'API est-elle joignable ? (résultat mis en cache 30 s pour l'onglet) */
+    async available() {
+      try {
+        const c = JSON.parse(sessionStorage.getItem(PROBE_KEY) || "null");
+        if (c && Date.now() - c.at < 30000) return c.on;
+      } catch (_) {}
+      if (!probing) probing = call("/offers/", { timeout: 1500 }).then((r) => {
+        const on = !r.network && r.status > 0 && r.status < 500;
+        try { sessionStorage.setItem(PROBE_KEY, JSON.stringify({ on, at: Date.now() })); } catch (_) {}
+        probing = null; return on;
+      });
+      return probing;
+    },
+    async login(email, password) {
+      const r = await call("/auth/login/", { method: "POST", body: { email, password } });
+      if (r.ok) access = r.data.access;
+      return r.ok ? { ok: true, user: r.data.user } : { ok: false, status: r.status, network: r.network, err: firstError(r.data) };
+    },
+    async register(payload) {
+      const r = await call("/auth/register/", { method: "POST", body: payload });
+      if (r.ok && r.data.access) access = r.data.access;
+      if (r.ok) return { ok: true, pending: !!r.data.pending, user: r.data.user };
+      const field = Object.keys(r.data || {})[0];
+      return { ok: false, status: r.status, network: r.network, err: firstError(r.data), field };
+    },
+    async refresh() {
+      const r = await call("/auth/refresh/", { method: "POST" });
+      access = r.ok ? r.data.access : null;
+      return r.ok;
+    },
+    async logout() { access = null; await call("/auth/logout/", { method: "POST" }); },
+    /** Requête authentifiée ; renouvelle une fois le jeton d'accès s'il a expiré. */
+    async get(path) {
+      if (!access) await Api.refresh();
+      if (!access) return { ok: false, status: 401, data: {} };
+      let r = await call(path, { auth: true });
+      if (r.status === 401 && (await Api.refresh())) r = await call(path, { auth: true });
+      return r;
+    },
+    dashboard(days = 30) { return Api.get(`/dashboard/?days=${encodeURIComponent(days)}`); },
+  };
+  window.SUApi = Api;
+
+  /* ── Pont avec la couche locale (js/store.js) ── */
+  const SKEY = "stepup.session";
+  function mirrorLocalUser(SU, apiUser) {
+    let u = SU.byEmail(apiUser.email);
+    if (!u) {
+      u = { id: "api" + apiUser.id, prenom: apiUser.first_name, nom: apiUser.last_name, email: apiUser.email, tel: apiUser.telephone || "",
+        role: apiUser.role, statut: apiUser.statut, org: apiUser.organisation || "", univ: apiUser.universite || "", suId: apiUser.su_id || "",
+        salt: "", pw: "", mail: { provider: SU.detectProvider(apiUser.email), connected: false }, createdAt: apiUser.date_joined,
+        lastLogin: new Date().toISOString(), mustChangePw: false, pays: apiUser.pays || "", ville: apiUser.ville || "" };
+      SU.db.users.push(u);
+    } else {
+      // Le serveur fait foi pour le rôle et le statut.
+      Object.assign(u, { role: apiUser.role, statut: apiUser.statut, lastLogin: new Date().toISOString() });
+    }
+    SU.save();
+    return u;
+  }
+  function setLocalSession(u, remember) {
+    sessionStorage.removeItem(SKEY); localStorage.removeItem(SKEY);
+    (remember ? localStorage : sessionStorage).setItem(SKEY, JSON.stringify({ userId: u.id, at: new Date().toISOString(), via: "api" }));
+  }
+
+  if (!window.SU || !window.SU.ready) return;
+  window.SU.ready().then((SU) => {
+    const localLogin = SU.login, localRegister = SU.register, localLogout = SU.logout;
+
+    SU.login = async (email, pw, remember) => {
+      if (!(await Api.available())) return localLogin(email, pw, remember);
+      const r = await Api.login(String(email).trim(), pw);
+      if (r.network) return localLogin(email, pw, remember); // API tombée entre-temps
+      if (!r.ok) return { ok: false, err: r.err };            // refus du serveur : jamais de repli local
+      const u = mirrorLocalUser(SU, r.user);
+      setLocalSession(u, remember);
+      return { ok: true, user: u, via: "api" };
+    };
+
+    SU.register = async (d, pw) => {
+      if (!(await Api.available())) return localRegister(d, pw);
+      const fieldMap = { email: "email", password: "pw", password_confirm: "pw", first_name: "prenom", last_name: "nom", organisation: "org" };
+      const r = await Api.register({ email: String(d.email || "").trim(), first_name: d.prenom, last_name: d.nom, role: d.role,
+        organisation: d.org || "", telephone: d.tel || "", pays: d.pays || "", ville: d.ville || "", password: pw, password_confirm: pw });
+      if (r.network) return localRegister(d, pw);
+      if (!r.ok) return { ok: false, err: r.err, field: fieldMap[r.field] || r.field };
+      // Profil métier détaillé (université, filière…) conservé localement pour les écrans du prototype.
+      const loc = await localRegister(d, pw);
+      if (!loc.ok && !SU.byEmail(d.email)) mirrorLocalUser(SU, r.user);
+      return { ok: true, user: SU.byEmail(d.email), pending: r.pending, via: "api" };
+    };
+
+    SU.logout = () => { Api.logout(); return localLogout(); };
+  });
+})();
