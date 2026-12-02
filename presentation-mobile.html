@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STEP-Up · Démo mobile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+html,body{height:100%;overflow:hidden}
+body{background:var(--mist)}
+.stage{display:grid;grid-template-columns:380px minmax(0,1fr);height:100vh;transition:grid-template-columns .6s var(--ease)}
+.present .stage{grid-template-columns:0 minmax(0,1fr)}
+/* panneau */
+.panel{background:#fff;border-right:1px solid var(--frost);overflow:auto;padding:28px 24px 32px;display:flex;flex-direction:column;gap:24px;transition:opacity .4s}
+.present .panel{opacity:0;pointer-events:none}
+.brand{display:flex;align-items:center;gap:10px;font-weight:500;font-size:15px;letter-spacing:.04em}
+.panel h1{font-size:32px;font-weight:300;letter-spacing:-.03em;line-height:1.05;margin:16px 0 0}
+.panel .intro{color:var(--slate);font-size:14px;line-height:1.5;margin:10px 0 0}
+.lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--smoke);margin-bottom:10px;display:block}
+.seg{display:flex;border:1px solid var(--frost);border-radius:var(--r);padding:3px;gap:3px;background:var(--mist)}
+.seg button{flex:1;border:0;background:none;padding:8px 6px;border-radius:3px;font-size:13px;font-weight:400;color:var(--steel);cursor:pointer;transition:background .25s,color .25s}
+.seg button[aria-pressed=true]{background:#fff;color:var(--indigo);box-shadow:0 0 0 1px var(--frost)}
+.profiles{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.profiles button{display:flex;align-items:center;gap:10px;border:1px solid var(--frost);background:#fff;border-radius:var(--r);padding:9px 10px;cursor:pointer;text-align:left;font-size:13px;font-weight:400;transition:border-color .25s,background .25s,transform .3s var(--ease)}
+.profiles button:hover{border-color:var(--lavender);transform:translateY(-1px)}
+.profiles button.on{border-color:var(--indigo);background:var(--wash);color:var(--indigo)}
+.profiles .av{width:28px;height:28px;font-size:11px}
+.profiles .av.r-visiteur{background:var(--mist);color:var(--steel);border:1px solid var(--frost)}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps .g{font-size:12px;color:var(--steel);font-weight:400;padding:14px 0 6px}
+.steps .g:first-child{padding-top:0}
+.steps button{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;width:100%;text-align:left;border:0;background:none;padding:9px 8px;border-radius:var(--r);cursor:pointer;transition:background .2s;align-items:start}
+.steps button:hover{background:var(--mist)}
+.steps button.on{background:var(--wash)}
+.steps .n{width:24px;height:24px;border-radius:var(--r);border:1px solid var(--lilac);display:grid;place-items:center;font-size:11px;color:var(--slate);transition:all .3s}
+.steps button.on .n{background:var(--indigo);border-color:var(--indigo);color:#fff}
+.steps b{display:block;font-weight:400;font-size:14px}
+.steps small{display:block;color:var(--slate);font-size:12px;line-height:1.35;margin-top:2px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto}
+.actions .btn{padding:10px 12px;font-size:13px}
+.actions .wide{grid-column:1/-1}
+/* scène */
+.center{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;overflow:hidden;padding:24px}
+.center::before,.center::after{content:"";position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(60px);opacity:.55;pointer-events:none;z-index:0}
+.center::before{background:radial-gradient(circle,var(--lavender),transparent 62%);top:-30vmax;right:-20vmax;animation:drift 16s ease-in-out infinite alternate}
+.center::after{background:radial-gradient(circle,var(--wash),transparent 62%);bottom:-35vmax;left:-15vmax;animation:drift 20s ease-in-out infinite alternate-reverse}
+@keyframes drift{to{transform:translate(-8vmax,6vmax) scale(1.1)}}
+.center>*{position:relative;z-index:1}
+.pw{position:relative;transition:width .5s var(--ease),height .5s var(--ease)}
+.phone{position:absolute;left:0;top:0;transform-origin:0 0;background:#0b0f19;padding:12px;border-radius:var(--fr);box-shadow:0 0 0 2px #2a3142,0 40px 80px -30px rgba(6,27,49,.45),0 20px 40px -20px rgba(83,58,253,.25);transition:transform .5s var(--ease)}
+.phone::before{content:"";position:absolute;right:-3px;top:180px;width:3px;height:64px;border-radius:0 2px 2px 0;background:#2a3142}
+.phone::after{content:"";position:absolute;left:-3px;top:150px;width:3px;height:40px;border-radius:2px 0 0 2px;background:#2a3142;box-shadow:0 60px 0 #2a3142}
+.screen{position:relative;width:var(--w);height:var(--h);border-radius:var(--sr);overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.status{height:var(--sb);flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 30px 0 34px;font-size:15px;font-weight:500;color:var(--ink);background:#fff;position:relative;z-index:2;font-family:-apple-system,"Segoe UI",var(--font)}
+.status .icons{display:flex;gap:6px;align-items:center}
+.island{position:absolute;left:50%;top:11px;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;z-index:3;transition:width .4s var(--ease)}
+.island.busy{width:150px}
+.island.busy::after{content:"";position:absolute;right:14px;top:13px;width:8px;height:8px;border-radius:50%;background:var(--indigo-hover);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.android .island{width:12px;height:12px;top:14px;border-radius:50%}
+.android .island.busy{width:12px}
+.android .status{padding:0 22px;font-size:13px}
+.compact .island{display:none}
+.compact .status{font-size:12px;padding:0 10px}
+iframe{flex:1;width:100%;border:0;display:block;background:#fff}
+.homebar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#0b0f19;z-index:3;pointer-events:none;opacity:.85}
+.compact .homebar{display:none}
+.veil{position:absolute;inset:0;background:#fff;z-index:2;opacity:0;pointer-events:none;transition:opacity .25s}
+.loading .veil{opacity:.65}
+/* légende */
+.caption{display:flex;align-items:center;gap:16px;max-width:560px;width:100%}
+.caption .txt{flex:1;min-width:0;text-align:center}
+.caption .k{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--smoke)}
+.caption b{display:block;font-weight:300;font-size:22px;letter-spacing:-.02em;margin-top:4px}
+.caption small{display:block;color:var(--slate);font-size:14px;margin-top:4px;line-height:1.4}
+.caption .icon-btn{width:44px;height:44px;border:1px solid var(--frost);background:#fff;flex:none}
+.caption .icon-btn:disabled{opacity:.4;cursor:default}
+.present .caption b{font-size:28px}
+.exit{position:absolute;top:20px;right:20px;z-index:5;display:none}
+.present .exit{display:inline-flex}
+.kbd{font-size:12px;color:var(--smoke);text-align:center}
+.kbd kbd{font-family:inherit;border:1px solid var(--frost);border-bottom-width:2px;border-radius:3px;padding:0 5px;background:#fff;color:var(--steel)}
+@media (max-width:900px){.stage{grid-template-columns:1fr}.panel{display:none}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="panel">
+    <div>
+      <a class="brand" href="index.html"><svg viewBox="0 0 120 120" width="26" height="26" aria-hidden="true"><rect x="8" y="82" width="22" height="30" rx="3" fill="#061b31"/><rect x="36" y="62" width="22" height="50" rx="3" fill="#061b31"/><rect x="64" y="42" width="22" height="70" rx="3" fill="#1F7AE0"/><rect x="92" y="34" width="22" height="78" rx="3" fill="#F7C918"/><path d="M103 6 L118 28 L88 28 Z" fill="#F7C918"/></svg>STEP-UP</a>
+      <h1>Démo mobile</h1>
+      <p class="intro">Le téléphone est entièrement cliquable. Suivez le parcours ou changez de profil à tout moment.</p>
+    </div>
+    <div><span class="lbl">Appareil</span><div class="seg" id="devices"></div></div>
+    <div><span class="lbl">Voir en tant que</span><div class="profiles" id="profiles"></div></div>
+    <div><span class="lbl">Parcours de présentation</span><ol class="steps" id="steps"></ol></div>
+    <div class="actions">
+      <button class="btn btn-primary wide" id="present">Mode présentation</button>
+      <button class="btn btn-ghost" id="reload">Recharger</button>
+      <button class="btn btn-ghost" id="reset">Réinitialiser</button>
+    </div>
+  </aside>
+  <main class="center">
+    <button class="btn btn-ghost exit" id="exit">Quitter la présentation</button>
+    <div class="pw" id="pw">
+      <div class="phone" id="phone">
+        <div class="screen" id="screen">
+          <div class="island" id="island"></div>
+          <div class="status"><span id="clock">9:41</span><span class="icons"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2.5" width="3" height="9.5" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor"/></svg><svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 4.5a10 10 0 0 1 14 0M3.5 7a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1.2" fill="currentColor" stroke="none"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="8" rx="1.8" fill="currentColor"/><rect x="24" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".4"/></svg></span></div>
+          <iframe id="frame" title="Aperçu mobile STEP-Up"></iframe>
+          <div class="veil"></div>
+          <div class="homebar"></div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">
+      <button class="icon-btn" id="prev" aria-label="Étape précédente"><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="txt"><span class="k" id="capK"></span><b id="capT"></b><small id="capD"></small></div>
+      <button class="icon-btn" id="next" aria-label="Étape suivante"><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="kbd"><kbd>←</kbd> <kbd>→</kbd> naviguer · <kbd>P</kbd> présentation · <kbd>Échap</kbd> quitter</div>
+  </main>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script src="js/store.js"></script>
+<script>
+(async () => {
+  const SU = await window.SU.ready();
+  const $ = (s) => document.querySelector(s);
+  const frame = $("#frame"), screen = $("#screen"), phone = $("#phone"), pw = $("#pw");
+
+  /* ── appareils ── */
+  const DEVICES = {
+    iphone: { label: "iPhone 15", w: 393, h: 852, sr: 46, fr: 58, sb: 54, cls: "" },
+    pixel: { label: "Pixel 8", w: 412, h: 915, sr: 30, fr: 40, sb: 40, cls: "android" },
+    se: { label: "Petit écran", w: 375, h: 667, sr: 6, fr: 34, sb: 22, cls: "compact" },
+  };
+  let dev = localStorage.getItem("stepup.demo.device") || "iphone";
+  function setDevice(k) {
+    dev = k; localStorage.setItem("stepup.demo.device", k);
+    const d = DEVICES[k];
+    phone.className = "phone " + d.cls;
+    phone.style.setProperty("--fr", d.fr + "px");
+    screen.style.cssText = `--w:${d.w}px;--h:${d.h}px;--sr:${d.sr}px;--sb:${d.sb}px`;
+    $("#devices").innerHTML = Object.entries(DEVICES).map(([key, x]) => `<button aria-pressed="${key === k}" data-dev="${key}">${x.label}</button>`).join("");
+    document.querySelectorAll("[data-dev]").forEach((b) => b.onclick = () => setDevice(b.dataset.dev));
+    fit();
+  }
+  function fit() {
+    const d = DEVICES[dev], W = d.w + 24, H = d.h + 24;
+    const center = $(".center"), availH = center.clientHeight - 180, availW = center.clientWidth - 48;
+    const s = Math.min(1, availH / H, availW / W);
+    phone.style.transform = `scale(${s})`;
+    pw.style.width = W * s + "px"; pw.style.height = H * s + "px";
+  }
+  addEventListener("resize", fit);
+
+  /* ── profils ── */
+  const PROFILES = [
+    ["out", "Visiteur", null, "visiteur"],
+    ["grace.mbuyi@example.com", "Étudiant", "/tableau", "etudiant"],
+    ["rh@horizon-finance.example", "Entreprise", "/tableau", "entreprise"],
+    ["coordination@stepup.example", "Coordination", "/tableau", "coordination"],
+    ["admin@stepup.example", "Super admin", "/admin", "superadmin"],
+  ];
+  function currentProfile() { const u = SU.current(); return u ? u.email : "out"; }
+  function drawProfiles() {
+    const cur = currentProfile();
+    $("#profiles").innerHTML = PROFILES.map(([e, l, , r]) => `<button data-p="${e}" class="${cur === e ? "on" : ""}"><span class="av r-${r}">${l.slice(0, 2).toUpperCase()}</span>${l}</button>`).join("");
+    document.querySelectorAll("[data-p]").forEach((b) => b.onclick = async () => {
+      const p = PROFILES.find((x) => x[0] === b.dataset.p);
+      await as(p[0]);
+      load(p[2] ? "app.html#" + p[2] : "index.html");
+      cur_i = -1; drawSteps(); caption({ g: "Profil", t: p[1], d: p[0] === "out" ? "Navigation publique, sans compte." : "Connecté avec le compte de démonstration." });
+    });
+  }
+
+  /* ── session de démo (même origine que l'iframe) ── */
+  async function as(who) {
+    if (who === undefined) return true;
+    if (who === "out") { SU.logout(); drawProfiles(); return true; }
+    const u = SU.current(); if (u && u.email === who) return true;
+    const r = await SU.login(who, SU.DEMO_PASSWORD, true);
+    if (!r.ok) { toast(r.err + " (Réinitialisez la démo si besoin.)", "err"); return false; }
+    drawProfiles(); return true;
+  }
+
+  /* ── parcours ── */
+  const STEPS = [
+    { g: "Visiteur", as: "out", url: "index.html", t: "Accueil du site", d: "Dégradé animé, escalier des cinq piliers, titres révélés mot par mot." },
+    { g: "Visiteur", as: "out", url: "index.html#programme", t: "Les cinq piliers", d: "Défilement : le panneau suit le pilier en cours de lecture." },
+    { g: "Visiteur", as: "out", url: "index.html#carte", t: "Carte membre", d: "Touchez la carte pour la retourner, testez SU-C1-027-0001." },
+    { g: "Visiteur", as: "out", url: "index.html#offres", t: "Offres d’emploi", d: "Filtres par type de contrat." },
+    { g: "Compte", as: "out", url: "connexion.html", t: "Page de connexion", d: "Obligatoire pour tous les profils, sauf les visiteurs." },
+    { g: "Compte", as: "out", url: "connexion.html#inscription", t: "Créer un compte", d: "Étudiant ou entreprise, l’e-mail devient l’adresse de messagerie." },
+    { g: "Étudiant", as: "grace.mbuyi@example.com", url: "app.html#/tableau", t: "Tableau de bord étudiant", d: "Messages non lus, identifiant SU-C1-027-0001, prochaines étapes." },
+    { g: "Étudiant", as: "grace.mbuyi@example.com", url: "app.html#/messages", t: "Messagerie", d: "Lire, répondre, écrire : envoi via l’API Gmail de l’étudiante." },
+    { g: "Étudiant", as: "grace.mbuyi@example.com", url: "app.html#/profil?s=mail", t: "Connecter sa boîte mail", d: "Gmail, Outlook ou relais STEP-Up." },
+    { g: "Entreprise", as: "rh@horizon-finance.example", url: "app.html#/tableau", t: "Espace entreprise", d: "Messagerie avec la Coordination, boîte Outlook connectée." },
+    { g: "Super admin", as: "admin@stepup.example", url: "app.html#/admin", t: "Vue d’ensemble", d: "Comptes à valider, répartition par rôle, boîtes mail connectées." },
+    { g: "Super admin", as: "admin@stepup.example", url: "app.html#/admin/utilisateurs", t: "Gestion des utilisateurs", d: "Créer, modifier, suspendre, supprimer, se connecter en tant que." },
+    { g: "Super admin", as: "admin@stepup.example", url: "app.html#/admin/journal", t: "Journal d’audit", d: "Toutes les actions sensibles tracées." },
+  ];
+  let cur_i = -1;
+  function drawSteps() {
+    let g = "";
+    $("#steps").innerHTML = STEPS.map((s, i) => { const head = s.g !== g ? `<li class="g">${s.g}</li>` : ""; g = s.g; return `${head}<li><button data-s="${i}" class="${i === cur_i ? "on" : ""}"><span class="n">${i + 1}</span><span><b>${s.t}</b><small>${s.d}</small></span></button></li>`; }).join("");
+    document.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => go(+b.dataset.s));
+    $("#prev").disabled = cur_i <= 0; $("#next").disabled = cur_i >= STEPS.length - 1;
+  }
+  function caption(s, i) {
+    $("#capK").textContent = i === undefined ? s.g : `${String(i + 1).padStart(2, "0")} / ${STEPS.length} · ${s.g}`;
+    $("#capT").textContent = s.t; $("#capD").textContent = s.d;
+  }
+  async function go(i) {
+    if (i < 0 || i >= STEPS.length) return;
+    const s = STEPS[i]; cur_i = i; drawSteps(); caption(s, i);
+    screen.classList.add("loading"); $("#island").classList.add("busy");
+    if (!(await as(s.as))) { screen.classList.remove("loading"); $("#island").classList.remove("busy"); return; }
+    load(s.url);
+    const btn = document.querySelector(`[data-s="${i}"]`); if (btn) btn.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  function load(url) {
+    screen.classList.add("loading"); $("#island").classList.add("busy");
+    // paramètre unique : force un vrai chargement même si seule l'ancre change
+    const k = url.indexOf("#"), p = k < 0 ? url : url.slice(0, k), h = k < 0 ? "" : url.slice(k);
+    setTimeout(() => { frame.src = p + (p.includes("?") ? "&" : "?") + "demo=" + Date.now() + h; }, 60);
+  }
+
+  /* ── iframe : allure tactile ── */
+  const TOUCH = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"><circle cx="18" cy="18" r="14" fill="rgba(6,27,49,.22)" stroke="rgba(255,255,255,.9)" stroke-width="2"/></svg>');
+  frame.addEventListener("load", () => {
+    screen.classList.remove("loading"); $("#island").classList.remove("busy");
+    drawProfiles();
+    try {
+      const doc = frame.contentDocument; if (!doc) return;
+      const st = doc.createElement("style");
+      st.textContent = `html{scrollbar-width:none}::-webkit-scrollbar{display:none}*{cursor:url("${TOUCH}") 18 18,pointer!important}`;
+      doc.head.appendChild(st);
+      frame.contentWindow.addEventListener("hashchange", drawProfiles);
+    } catch (_) {}
+  });
+
+  /* ── horloge ── */
+  const tick = () => { const d = new Date(); $("#clock").textContent = d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); };
+  tick(); setInterval(tick, 15000);
+
+  /* ── commandes ── */
+  function toast(msg, type = "") { const t = document.createElement("div"); t.className = "toast " + type; t.innerHTML = `<i></i><span>${msg}</span>`; $("#toasts").appendChild(t); setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, 3200); }
+  const togglePresent = (on) => { document.body.classList.toggle("present", on); setTimeout(fit, 650); };
+  $("#present").onclick = () => togglePresent(true);
+  $("#exit").onclick = () => togglePresent(false);
+  $("#prev").onclick = () => go(cur_i - 1);
+  $("#next").onclick = () => go(cur_i + 1);
+  $("#reload").onclick = () => { screen.classList.add("loading"); frame.contentWindow.location.reload(); };
+  $("#reset").onclick = async () => { if (!confirm("Remettre toutes les données de démonstration à l’état initial ?")) return; await SU.resetDemo(); toast("Données réinitialisées"); go(0); };
+  document.addEventListener("keydown", (e) => {
+    if (e.target.closest("input,textarea")) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") go(cur_i + 1);
+    if (e.key === "ArrowLeft" || e.key === "PageUp") go(cur_i - 1);
+    if (e.key.toLowerCase() === "p") togglePresent(!document.body.classList.contains("present"));
+    if (e.key === "Escape") togglePresent(false);
+  });
+
+  setDevice(dev);
+  drawProfiles();
+  go(0);
+})();
+</script>
+</body>
+</html>

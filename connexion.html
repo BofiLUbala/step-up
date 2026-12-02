@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connexion · STEP-Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/ref.css">
+<style>
+.auth{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100vh}
+.side{position:relative;overflow:hidden;background:var(--wash);display:flex;flex-direction:column;justify-content:space-between;padding:32px clamp(24px,4vw,56px);color:var(--ink)}
+.side canvas{position:absolute;inset:0;width:100%;height:100%}
+.side>*{position:relative;z-index:1}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:500;font-size:16px;letter-spacing:.04em}
+.brand svg{transition:transform .6s var(--ease)}.brand:hover svg{transform:rotate(-8deg) scale(1.08)}
+.side h1{font-size:clamp(44px,5.4vw,80px);font-weight:300;letter-spacing:-.04em;line-height:.96;margin:0;color:#fff}
+.side p{color:rgba(255,255,255,.85);font-size:18px;max-width:34ch;margin:20px 0 0;line-height:1.45}
+.mini-stairs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;align-items:end;height:180px;max-width:420px;margin-top:48px}
+.mini-stairs i{display:block;border-radius:var(--r);background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.4);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);transform-origin:bottom;transform:scaleY(0);animation:grow 1.2s var(--ease) forwards}
+.mini-stairs i:last-child{background:#fff}
+@keyframes grow{to{transform:scaleY(1)}}
+.side-foot{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:13px;color:rgba(255,255,255,.85)}
+.visitor{display:inline-flex;align-items:center;gap:8px;color:#fff;font-weight:400;font-size:14px;padding:10px 14px;border:1px solid rgba(255,255,255,.45);border-radius:var(--r);transition:background .3s}
+.visitor:hover{background:rgba(255,255,255,.14)}
+.main{display:flex;flex-direction:column;padding:32px clamp(24px,5vw,80px)}
+.main-top{display:flex;justify-content:flex-end;gap:8px;font-size:14px;color:var(--slate);align-items:center}
+.main-top a{color:var(--indigo);font-weight:400}
+.panel{width:100%;max-width:440px;margin:auto;padding:48px 0}
+.view{display:none}
+.view.on{display:block;animation:vin .6s var(--ease)}
+@keyframes vin{from{opacity:0;transform:translateY(14px)}}
+.view h2{font-size:clamp(30px,3vw,40px);font-weight:300;letter-spacing:-.025em;line-height:1.05;margin:0}
+.view .sub{color:var(--slate);font-size:16px;margin:12px 0 32px;line-height:1.45}
+form{display:grid;gap:18px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px}
+.row a,.lnk{color:var(--indigo);font-weight:400;background:none;border:0;padding:0;cursor:pointer;font-size:14px}
+.lnk:hover,.row a:hover{text-decoration:underline;text-underline-offset:3px}
+.sep{display:flex;align-items:center;gap:12px;color:var(--smoke);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:28px 0 16px}
+.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--frost)}
+.demo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.demo button{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--frost);background:#fff;border-radius:var(--r);padding:10px 12px;cursor:pointer;transition:border-color .25s,background .25s,transform .3s var(--ease)}
+.demo button:hover{border-color:var(--lavender);background:var(--mist);transform:translateY(-2px)}
+.demo b{display:block;font-weight:400;font-size:13px}
+.demo small{display:block;color:var(--slate);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
+.roles{display:grid;gap:10px}
+.role-card{display:flex;gap:16px;align-items:flex-start;text-align:left;border:1px solid var(--frost);background:#fff;border-radius:var(--r);padding:20px;cursor:pointer;position:relative;overflow:hidden;transition:border-color .3s,transform .4s var(--ease)}
+.role-card::after{content:"";position:absolute;inset:0;background:radial-gradient(300px circle at var(--mx,50%) var(--my,50%),rgba(83,58,253,.08),transparent 50%);opacity:0;transition:opacity .3s;pointer-events:none}
+.role-card:hover{border-color:var(--lavender);transform:translateY(-2px)}
+.role-card:hover::after{opacity:1}
+.role-card .ri{width:44px;height:44px;border-radius:var(--r);background:var(--wash);color:var(--indigo);display:grid;place-items:center;flex:none;transition:background .3s,color .3s}
+.role-card:hover .ri{background:var(--indigo);color:#fff}
+.role-card b{display:block;font-weight:400;font-size:17px}
+.role-card span{display:block;color:var(--slate);font-size:14px;margin-top:4px;line-height:1.4}
+.role-card .ha{margin-left:auto;align-self:center;color:var(--indigo)}
+.steps{display:flex;gap:6px;margin-bottom:24px}
+.steps i{height:2px;flex:1;background:var(--frost);border-radius:1px;position:relative;overflow:hidden}
+.steps i.on::after{content:"";position:absolute;inset:0;background:var(--indigo);animation:fill .6s var(--ease) forwards;transform-origin:left;transform:scaleX(0)}
+@keyframes fill{to{transform:scaleX(1)}}
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--steel);font-size:14px;background:none;border:0;cursor:pointer;padding:0;margin-bottom:20px}
+.back:hover{color:var(--indigo)}
+.mailnote{display:flex;gap:12px;padding:14px;border-radius:var(--r);background:var(--mist);border:1px solid var(--frost);font-size:13px;color:var(--steel);line-height:1.45}
+.mailnote svg{color:var(--indigo);margin-top:1px}
+.done{text-align:left}
+.done .badge{width:64px;height:64px;border-radius:var(--r);background:var(--wash);display:grid;place-items:center;color:var(--indigo);margin-bottom:28px}
+.done .badge svg{width:28px;height:28px}
+.done .badge path{stroke-dasharray:40;stroke-dashoffset:40;animation:draw .8s .2s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media (max-width:900px){.auth{grid-template-columns:1fr}.side{min-height:auto;padding-bottom:28px}.mini-stairs{display:none}.side h1{font-size:40px}.side p{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="auth">
+  <aside class="side">
+    <canvas id="mesh" aria-hidden="true"></canvas>
+    <a href="index.html" class="brand" aria-label="Retour au site STEP-Up" style="color:#fff">
+      <svg viewBox="0 0 120 120" width="30" height="30" aria-hidden="true"><rect x="8" y="82" width="22" height="30" rx="3" fill="#fff"/><rect x="36" y="62" width="22" height="50" rx="3" fill="#fff"/><rect x="64" y="42" width="22" height="70" rx="3" fill="#1F7AE0"/><rect x="92" y="34" width="22" height="78" rx="3" fill="#F7C918"/><path d="M103 6 L118 28 L88 28 Z" fill="#F7C918"/></svg>
+      STEP-UP
+    </a>
+    <div>
+      <h1>De l’amphi<br>à l’emploi.</h1>
+      <p>Votre espace pour candidater, suivre vos démarches et échanger avec la Coordination et les entreprises.</p>
+      <div class="mini-stairs" aria-hidden="true"><i style="height:34%;animation-delay:.1s"></i><i style="height:50%;animation-delay:.2s"></i><i style="height:66%;animation-delay:.3s"></i><i style="height:83%;animation-delay:.4s"></i><i style="height:100%;animation-delay:.5s"></i></div>
+    </div>
+    <div class="side-foot">
+      <span>Visiteur ? Aucun compte n’est nécessaire.</span>
+      <a href="index.html" class="visitor">Parcourir le site <svg class="ha" viewBox="0 0 10 10"><path class="l" d="M0 5h7"/><path class="t" d="M1 1l4 4-4 4"/></svg></a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="main-top" id="topSwitch"></div>
+    <div class="panel">
+
+      <!-- LOGIN -->
+      <section class="view" id="v-login" aria-labelledby="t-login">
+        <h2 id="t-login">Se connecter</h2>
+        <p class="sub">Étudiants, entreprises, Coordination et administration.</p>
+        <div id="loginAlert"></div>
+        <form id="fLogin" novalidate>
+          <div class="field"><label for="lEmail">Adresse e-mail</label><input class="input" id="lEmail" type="email" autocomplete="username" required></div>
+          <div class="field">
+            <div class="row"><label for="lPw">Mot de passe</label><button type="button" class="lnk" data-go="oubli">Mot de passe oublié ?</button></div>
+            <div class="pw-wrap"><input class="input" id="lPw" type="password" autocomplete="current-password" required><button type="button" class="icon-btn" data-eye="lPw" aria-label="Afficher le mot de passe"><svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+          </div>
+          <label class="check"><input type="checkbox" id="lRem">Rester connecté sur cet appareil</label>
+          <button class="btn btn-primary btn-block" type="submit">Se connecter <svg class="ha" viewBox="0 0 10 10"><path class="l" d="M0 5h7"/><path class="t" d="M1 1l4 4-4 4"/></svg></button>
+        </form>
+        <div class="sep">Comptes de démonstration</div>
+        <div class="demo" id="demo"></div>
+      </section>
+
+      <!-- SIGNUP STEP 1 -->
+      <section class="view" id="v-inscription" aria-labelledby="t-ins">
+        <div class="steps"><i class="on"></i><i></i></div>
+        <h2 id="t-ins">Créer un compte</h2>
+        <p class="sub">Choisissez votre profil. Les comptes Coordination sont créés par l’administration.</p>
+        <div class="roles">
+          <button class="role-card" data-role="etudiant"><span class="ri"><svg class="ico" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5L2 9z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg></span><div><b>Étudiant ou jeune diplômé</b><span>Candidater à la Cohorte, postuler aux offres, déposer des projets.</span></div><svg class="ha" viewBox="0 0 10 10"><path class="l" d="M0 5h7"/><path class="t" d="M1 1l4 4-4 4"/></svg></button>
+          <button class="role-card" data-role="entreprise"><span class="ri"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="1"/><path d="M8 7V4h8v3M3 12h18"/></svg></span><div><b>Entreprise partenaire</b><span>Publier des offres, recevoir des short-lists. Validation par la Coordination.</span></div><svg class="ha" viewBox="0 0 10 10"><path class="l" d="M0 5h7"/><path class="t" d="M1 1l4 4-4 4"/></svg></button>
+        </div>
+      </section>
+
+      <!-- SIGNUP STEP 2 -->
+      <section class="view" id="v-form" aria-labelledby="t-form">
+        <div class="steps"><i class="on"></i><i class="on"></i></div>
+        <button class="back" data-go="inscription"><svg class="ico" viewBox="0 0 24 24" style="width:16px"><path d="M15 6l-6 6 6 6"/></svg>Changer de profil</button>
+        <h2 id="t-form">Vos informations</h2>
+        <p class="sub" id="formSub"></p>
+        <div id="regAlert"></div>
+        <form id="fReg" novalidate>
+          <div class="field" data-only="entreprise"><label for="rOrg">Raison sociale</label><input class="input" id="rOrg" autocomplete="organization"></div>
+          <div class="grid2">
+            <div class="field"><label for="rPrenom" id="lbPrenom">Prénom</label><input class="input" id="rPrenom" autocomplete="given-name" required></div>
+            <div class="field"><label for="rNom" id="lbNom">Nom</label><input class="input" id="rNom" autocomplete="family-name" required></div>
+          </div>
+          <div id="rCCS"></div>
+          <div class="field" data-only="entreprise"><label for="rAdr">Adresse du siège <span class="cb-req">*</span></label><input class="input" id="rAdr" autocomplete="street-address" placeholder="Avenue, numéro, commune / quartier"></div>
+          <div data-only="etudiant" id="rUni"></div>
+          <div class="grid2" data-only="etudiant"><div id="rLevel"></div><div id="rField"></div></div>
+          <div class="field" id="fEmail">
+            <label for="rEmail">Adresse e-mail</label>
+            <input class="input" id="rEmail" type="email" autocomplete="email" required>
+            <span class="err-msg" id="emailErr"></span>
+          </div>
+          <div class="mailnote"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 7l9 6 9-6"/></svg><span id="mailNote">Cette adresse sert d’identifiant et d’adresse d’envoi pour la messagerie STEP-Up. Vous pourrez connecter votre boîte Gmail ou Outlook depuis votre profil.</span></div>
+          <div class="field"><label for="rTel">Téléphone <span style="color:var(--smoke)">(facultatif)</span></label><input class="input" id="rTel" type="tel" autocomplete="tel" placeholder="+243"></div>
+          <div class="field" id="fPw">
+            <label for="rPw">Mot de passe</label>
+            <div class="pw-wrap"><input class="input" id="rPw" type="password" autocomplete="new-password" required><button type="button" class="icon-btn" data-eye="rPw" aria-label="Afficher le mot de passe"><svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+            <div class="meter4" id="pwMeter"><i></i><i></i><i></i><i></i></div>
+            <span class="hint" id="pwHint">8 caractères minimum, avec au moins une lettre et un chiffre.</span>
+          </div>
+          <div class="field" id="fPw2"><label for="rPw2">Confirmer le mot de passe</label><input class="input" id="rPw2" type="password" autocomplete="new-password" required><span class="err-msg" id="pw2Err"></span></div>
+          <label class="check"><input type="checkbox" id="rCgu" required>J’accepte les conditions d’utilisation de la plateforme STEP-Up et le traitement de mes données pour le programme.</label>
+          <button class="btn btn-primary btn-block" type="submit">Créer mon compte <svg class="ha" viewBox="0 0 10 10"><path class="l" d="M0 5h7"/><path class="t" d="M1 1l4 4-4 4"/></svg></button>
+        </form>
+      </section>
+
+      <!-- FORGOT -->
+      <section class="view" id="v-oubli" aria-labelledby="t-oubli">
+        <button class="back" data-go="login"><svg class="ico" viewBox="0 0 24 24" style="width:16px"><path d="M15 6l-6 6 6 6"/></svg>Retour à la connexion</button>
+        <h2 id="t-oubli">Mot de passe oublié</h2>
+        <p class="sub">Indiquez l’adresse e-mail de votre compte. Nous vous enverrons un lien de réinitialisation.</p>
+        <div id="fgAlert"></div>
+        <form id="fForgot" novalidate>
+          <div class="field"><label for="fEmailIn">Adresse e-mail</label><input class="input" id="fEmailIn" type="email" autocomplete="email" required></div>
+          <button class="btn btn-primary btn-block" type="submit">Envoyer le lien</button>
+        </form>
+      </section>
+
+      <!-- PENDING -->
+      <section class="view done" id="v-attente">
+        <div class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+        <h2>Compte créé.</h2>
+        <p class="sub">Votre compte entreprise est en attente de validation par la Coordination STEP-Up. Vous recevrez un e-mail dès qu’il sera activé.</p>
+        <a href="index.html" class="btn btn-ghost">Retour au site</a>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script src="js/ref-data.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ref.js"></script>
+<script>
+(async () => {
+  const SU = await window.SU.ready();
+  /* composants de référentiel (pays/ville, université + « Autre », niveau, filière) */
+  const R = window.SURef;
+  const ccs = R.CountryCitySelect(document.getElementById("rCCS"), { country: "CD", city: "Kinshasa", required: true, labels: { country: "Pays de résidence", city: "Ville" } });
+  const uni = R.UniversityAutocomplete(document.getElementById("rUni"), { required: true });
+  const lvl = R.IncrementalSelect(document.getElementById("rLevel"), { label: "Niveau d’étude", required: true, requiredMsg: "Choisissez votre niveau.", items: SU.Ref.levels().map((l) => ({ value: l.id, label: l.label, hint: l.hint, keys: l.keys })) });
+  const fil = R.AssistedInput(document.getElementById("rField"), { label: "Filière", required: true, requiredMsg: "Indiquez votre filière.", source: () => SU.Ref.fields().map((f) => f.name), createHint: "Nouvelle filière : elle sera ajoutée au référentiel" });
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+  const params = new URLSearchParams(location.search);
+  const next = (params.get("next") || "app.html").replace(/^[a-z]+:|^\/\//i, ""); // reste sur ce site
+
+  if (SU.current()) { location.replace(next); return; }
+
+  /* ── vues ── */
+  let role = "etudiant";
+  function show(v) {
+    if (v === "inscription-entreprise") { role = "entreprise"; v = "form"; }
+    if (v === "inscription-etudiant") { role = "etudiant"; v = "form"; }
+    if (!$("#v-" + v)) v = "login";
+    $$(".view").forEach((x) => x.classList.toggle("on", x.id === "v-" + v));
+    $("#topSwitch").innerHTML = v === "login"
+      ? `Pas encore de compte ? <a href="#inscription">Créer un compte</a>`
+      : `Déjà inscrit ? <a href="#login">Se connecter</a>`;
+    if (v === "form") setupForm();
+    const f = $("#v-" + v + " input"); if (f && matchMedia("(pointer:fine)").matches) setTimeout(() => f.focus(), 250);
+  }
+  const route = () => show(location.hash.slice(1) || "login");
+  addEventListener("hashchange", route);
+  document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); location.hash = g.dataset.go; } });
+  route();
+
+  function setupForm() {
+    const ent = role === "entreprise";
+    $$("[data-only]").forEach((el) => el.hidden = el.dataset.only !== role);
+    $("#formSub").textContent = ent ? "Le compte sera activé après validation par la Coordination." : "Votre compte est actif immédiatement. Vous pourrez ensuite candidater à la Cohorte 1.";
+    $("#lbPrenom").textContent = ent ? "Prénom du contact" : "Prénom";
+    $("#lbNom").textContent = ent ? "Nom du contact" : "Nom";
+  }
+
+  /* ── helpers ── */
+  function alertIn(box, type, msg) { $(box).innerHTML = msg ? `<div class="alert ${type}" role="alert" style="margin-bottom:18px">${msg}</div>` : ""; }
+  function busy(btn, on, label) {
+    if (on) { btn.dataset.html = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${label}`; }
+    else { btn.disabled = false; btn.innerHTML = btn.dataset.html; }
+  }
+  function bad(fieldEl, on) { fieldEl.classList.remove("bad"); if (on) { void fieldEl.offsetWidth; fieldEl.classList.add("bad"); } }
+  $$("[data-eye]").forEach((b) => b.addEventListener("click", () => { const i = $("#" + b.dataset.eye); i.type = i.type === "password" ? "text" : "password"; b.style.color = i.type === "text" ? "var(--indigo)" : ""; }));
+  $$(".role-card").forEach((c) => {
+    c.addEventListener("pointermove", (e) => { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px"); });
+    c.addEventListener("click", () => { role = c.dataset.role; location.hash = "inscription-" + role; });
+  });
+
+  /* ── comptes de démo ── */
+  const labels = { superadmin: "Super admin", coordination: "Coordination", etudiant: "Étudiant", entreprise: "Entreprise · maître de stage", universite: "Université / Institut" };
+  $("#demo").innerHTML = SU.DEMO_ACCOUNTS.map((e) => { const u = SU.byEmail(e); return u ? `<button type="button" data-demo="${e}"><span class="av r-${u.role}">${(u.prenom[0] + u.nom[0]).toUpperCase()}</span><span><b>${labels[u.role]}</b><small>${e}</small></span></button>` : ""; }).join("");
+  $$("[data-demo]").forEach((b) => b.addEventListener("click", () => {
+    $("#lEmail").value = b.dataset.demo; $("#lPw").value = SU.DEMO_PASSWORD; alertIn("#loginAlert");
+    $("#fLogin").requestSubmit();
+  }));
+
+  /* ── connexion ── */
+  $("#fLogin").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = $("#lEmail").value.trim(), pw = $("#lPw").value, btn = e.submitter || $("#fLogin button[type=submit]");
+    if (!email || !pw) { alertIn("#loginAlert", "err", "Renseignez votre e-mail et votre mot de passe."); bad($("#lEmail").closest(".field"), !email); bad($("#lPw").closest(".field"), !pw); return; }
+    busy(btn, true, "Connexion…");
+    const r = await SU.login(email, pw, $("#lRem").checked);
+    if (!r.ok) { busy(btn, false); alertIn("#loginAlert", "err", r.err); bad($("#lPw").closest(".field"), true); return; }
+    btn.innerHTML = `<span class="spin"></span>Ouverture de votre espace…`;
+    setTimeout(() => location.replace(next), 300);
+  });
+
+  /* ── inscription ── */
+  const pw = $("#rPw");
+  pw.addEventListener("input", () => {
+    const s = SU.pwScore(pw.value), cols = ["var(--err)", "#d9822b", "var(--indigo-hover)", "var(--ok)"];
+    $$("#pwMeter i").forEach((i, k) => i.style.background = pw.value && k < Math.max(1, s) ? cols[Math.max(0, s - 1)] : "");
+    const issues = SU.pwIssues(pw.value);
+    $("#pwHint").textContent = !pw.value ? "8 caractères minimum, avec au moins une lettre et un chiffre." : issues.length ? "Il manque : " + issues.join(", ") + "." : ["", "Faible", "Correct", "Bon", "Excellent"][s] + " mot de passe.";
+  });
+  $("#rEmail").addEventListener("input", (e) => {
+    const p = SU.detectProvider(e.target.value), name = SU.PROVIDERS[p].name;
+    $("#mailNote").textContent = p === "relay"
+      ? "Cette adresse sert d’identifiant et d’adresse d’envoi pour la messagerie STEP-Up (envoi par le relais STEP-Up, réponses vers votre boîte)."
+      : `Adresse ${name} détectée : depuis votre profil, connectez votre boîte pour envoyer vos messages STEP-Up via l’API ${SU.PROVIDERS[p].api}.`;
+    $("#emailErr").textContent = "";
+  });
+  $("#fReg").addEventListener("submit", async (e) => {
+    e.preventDefault(); alertIn("#regAlert");
+    const btn = e.submitter || $("#fReg button[type=submit]");
+    const loc = ccs.get(), u = uni.get();
+    const d = { role, org: $("#rOrg").value, prenom: $("#rPrenom").value, nom: $("#rNom").value, email: $("#rEmail").value, tel: $("#rTel").value,
+      pays: loc.country, ville: loc.city, adresse: $("#rAdr").value, university_id: u.university_id, university_other: u.other, niveau: lvl.get(), filiere: fil.get() };
+    const miss = [];
+    if (role === "entreprise" && !d.org.trim()) miss.push("#rOrg");
+    if (role === "entreprise" && d.adresse.trim().length < 8) miss.push("#rAdr");
+    if (!d.prenom.trim()) miss.push("#rPrenom");
+    if (!d.nom.trim()) miss.push("#rNom");
+    if (!SU.validEmail(d.email.trim())) miss.push("#rEmail");
+    miss.forEach((s) => bad($(s).closest(".field"), true));
+    const compErr = [ccs.validate(), ...(role === "etudiant" ? [uni.validate(), lvl.validate(), fil.validate()] : [])].filter(Boolean);
+    if (miss.length || compErr.length) { alertIn("#regAlert", "err", "Complétez les champs signalés."); return; }
+    if (pw.value !== $("#rPw2").value) { $("#pw2Err").textContent = "Les mots de passe ne correspondent pas."; bad($("#fPw2"), true); return; }
+    $("#pw2Err").textContent = "";
+    if (!$("#rCgu").checked) { alertIn("#regAlert", "err", "Veuillez accepter les conditions d’utilisation."); return; }
+    busy(btn, true, "Création du compte…");
+    const r = await SU.register(d, pw.value);
+    if (!r.ok) {
+      busy(btn, false); alertIn("#regAlert", "err", r.err);
+      if (r.field === "email") { $("#emailErr").textContent = r.err; bad($("#fEmail"), true); }
+      if (r.field === "pw") bad($("#fPw"), true);
+      return;
+    }
+    if (r.pending) { busy(btn, false); show("attente"); history.replaceState(null, "", "#attente"); return; }
+    btn.innerHTML = `<span class="spin"></span>Bienvenue ${r.user.prenom}…`;
+    setTimeout(() => location.replace("app.html#/tableau?bienvenue=1"), 400);
+  });
+
+  /* ── oubli ── */
+  $("#fForgot").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = $("#fEmailIn").value.trim(), btn = e.submitter || $("#fForgot button");
+    if (!SU.validEmail(email)) { bad($("#fEmailIn").closest(".field"), true); alertIn("#fgAlert", "err", "Adresse e-mail invalide."); return; }
+    busy(btn, true, "Envoi…"); await SU.forgot(email); busy(btn, false);
+    alertIn("#fgAlert", "ok", "Si un compte correspond à cette adresse, un lien de réinitialisation vient d’être envoyé.");
+  });
+
+  /* ── fond animé ── */
+  const RM = false; // animations toujours actives
+  const cv = $("#mesh"), ctx = cv.getContext("2d");
+  const B = [["83,58,253", .3, .3, .7], ["115,137,255", .8, .2, .6], ["24,38,89", .6, .9, .6], ["127,113,230", .1, .8, .55], ["185,185,249", .9, .7, .5]];
+  let mx = .5, my = .5;
+  cv.parentElement.addEventListener("pointermove", (e) => { const r = cv.getBoundingClientRect(); mx = (e.clientX - r.left) / r.width; my = (e.clientY - r.top) / r.height; });
+  const size = () => { cv.width = Math.ceil(cv.offsetWidth / 8); cv.height = Math.ceil(cv.offsetHeight / 8); };
+  size(); addEventListener("resize", size);
+  let sx = .5, sy = .5;
+  (function draw(t) {
+    const W = cv.width, H = cv.height, s = Math.max(W, H);
+    sx += (mx - sx) * .04; sy += (my - sy) * .04;
+    ctx.fillStyle = "#533afd"; ctx.fillRect(0, 0, W, H);
+    B.forEach(([c, x, y, r], i) => {
+      const k = t * .0003 + i * 1.7;
+      let px = (x + Math.sin(k) * .15) * W, py = (y + Math.cos(k * 1.3) * .15) * H;
+      if (i === 1) { px = sx * W; py = sy * H; }
+      const g = ctx.createRadialGradient(px, py, 0, px, py, r * s);
+      g.addColorStop(0, `rgba(${c},.9)`); g.addColorStop(1, `rgba(${c},0)`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    });
+    if (!RM) requestAnimationFrame(draw);
+  })(0);
+})();
+</script>
+</body>
+</html>

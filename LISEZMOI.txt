@@ -1,0 +1,138 @@
+﻿STEP-Up · version locale simulée
+=================================
+
+DÉMARRER
+  1. Décompressez le dossier (clic droit > Extraire tout).
+  2. Double-cliquez sur « Lancer STEP-Up.cmd ».
+  3. Le navigateur s'ouvre sur http://localhost:5173 (ou le port libre suivant).
+  4. Laissez la fenêtre noire ouverte pendant l'utilisation. Fermez-la pour arrêter.
+
+  Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur
+  « Informations complémentaires » puis « Exécuter quand même ».
+
+DÉMO MOBILE POUR PRÉSENTATION
+  Double-cliquez sur « Lancer la démo mobile.cmd ».
+  Un téléphone entièrement cliquable s'affiche (iPhone, Pixel ou petit écran),
+  avec un parcours en 13 étapes et un sélecteur de profil
+  (Visiteur, Étudiant, Entreprise, Coordination, Super admin).
+  Touche P ou bouton « Mode présentation » : plein écran sur le téléphone.
+  Flèches ← → : étape précédente / suivante. Échap : quitter.
+
+CV EN LIGNE (ESPACE ÉTUDIANT)
+  Connectez-vous avec le compte de démonstration « Étudiant », puis menu
+  « Mon CV » : éditeur à gauche, aperçu en direct à droite.
+  · Photo passeport 3:4 : importer, recadrer (glisser, molette, + / −),
+    remplacer, supprimer ou masquer.
+  · Sections : ajouter, modifier, masquer, réorganiser (glisser-déposer).
+  · 3 modèles, couleur au choix, sauvegarde automatique et versions.
+  · « Exporter en PDF » : choisissez « Enregistrer au format PDF » dans
+    la fenêtre d'impression.
+  · « Partager » : CV public ou privé, lien /cv/… et QR code (PNG).
+
+COHORTE 1 (FORMULAIRE OFFICIEL + GRILLE DE SÉLECTION)
+  · Étudiant : menu « Candidature Cohorte 1 » : sections A à F, pièces,
+    brouillon enregistré automatiquement, dépôt puis suivi des 4 étapes.
+  · Coordination : menu « Sélection Cohorte 1 » : critères éliminatoires,
+    grille /100 (5 critères), mobilité internationale (≥ 80/100),
+    délibération (admission ≥ 65/100, attribution de l'identifiant).
+
+RÉFÉRENTIELS ET SAISIE ASSISTÉE
+  · Pays du monde (recherche) → villes en cascade, saisie libre possible.
+  · Université : liste validée + « Autre » (sous-formulaire complet,
+    validation par le super admin dans « Référentiels »).
+  · Niveau d'étude et filière : recherche à la frappe, nouvelle filière
+    normalisée automatiquement.
+
+OFFRES ET RENDEZ-VOUS (ENTREPRISE)
+  · « Mes offres » : créer, modifier, publier, clôturer, dupliquer.
+    5 types : CDI, CDD, stage académique, stage professionnel,
+    premier emploi.
+  · « Retenu par l'entreprise » : calendrier avec vérification des
+    créneaux, lieu précis et note de convocation obligatoires ; le
+    rendez-vous apparaît dans « Agenda » et dans « Mes rendez-vous » du
+    candidat (export .ics).
+
+STAGES ACADÉMIQUES, COTATIONS ET MAÎTRES DE STAGE
+  · Compte « Université / Institut » (démo : Service des stages UNIKIN) :
+    génère le code d'autorisation de stage (vaut lettre officielle, PDF),
+    reçoit les cotations par lot, les valide en groupe, exporte en CSV,
+    traite les demandes de rectification, échange avec les maîtres de stage.
+  · Étudiant : code visible dans « Offres et candidatures » ; pour une offre
+    « Stage académique », le code est vérifié à la frappe (2 entreprises
+    maximum, étape Coordination validée automatiquement).
+  · Entreprise : « Retenu par l'entreprise » verrouille le code et clôture
+    les autres candidatures ; « Stagiaires et cotations » : note sur 20,
+    envoi par lot, demande de rectification si la cotation est verrouillée.
+  · Étudiant : menu « Mon stage académique » : choisit 2 entreprises
+    ouvertes aux stages et une période, puis « Soumettre ma demande au
+    Département des Stages ». Le suivi se met à jour en temps réel.
+  · Université : onglet « Demandes d'autorisation » : « Valider & Générer
+    le Code » crée le code (valable pour ces 2 entreprises seulement) et la
+    lettre officielle, puis prévient l'étudiant par e-mail.
+  · Entreprise : bloc « Ouvert aux demandes de stage académique » dans
+    « Mon profil » (places, filières) ; valide ou décline les autorisations
+    reçues en haut de « Stagiaires et cotations ».
+  · Démo : ouvrez deux onglets (étudiant et université) pour voir le suivi
+    se mettre à jour en direct.
+
+ACTUALITÉS ET e-VALVE (tous les comptes)
+  · Actualités : carrousel « À la une », filtres par type (Annonce
+    officielle, Opportunités, Partenariats, Événements, Success Story),
+    article détaillé. Seule la Coordination publie (bouton « Publier une
+    actualité », brouillons, mise à la une).
+  · e-Valve : avis au format .pdf, .jpg ou .jpeg uniquement, avec aperçu
+    intégré et téléchargement.
+      - Student Valve : publiée par le compte Université / Institut, visible
+        uniquement par les étudiants de cet établissement (ex. Grâce, UNIKIN,
+        voit les avis UNIKIN ; Patrick, UPC, ne les voit pas).
+      - Public Valve : publiée par la Coordination, visible par tous.
+  · Les fichiers sont conservés dans le navigateur (IndexedDB).
+
+CANDIDATURES (ÉTUDIANT → COORDINATION → ENTREPRISE)
+  · Étudiant : menu « Offres et candidatures » pour postuler (lettre + CV
+    en ligne joint) et suivre chaque étape.
+  · Coordination : menu « Candidatures » pour examiner chaque dossier
+    (grille de vérification, note interne, CV) puis valider et transmettre,
+    demander un complément ou ne pas transmettre.
+  · Entreprise (compte « Entreprise » de démonstration) : menu
+    « Candidatures reçues », tableau à colonnes ; glissez une carte pour
+    la passer en examen, planifier un entretien, retenir ou non.
+    Seules les candidatures validées par la Coordination y apparaissent.
+
+PAGES
+  Démo mobile ............ http://localhost:5173/presentation-mobile.html
+  Site public ............ http://localhost:5173/
+  Connexion / inscription  http://localhost:5173/connexion.html
+  Espace connecté ........ http://localhost:5173/app.html
+  CV public (exemple) .... http://localhost:5173/cv/grace-mbuyi
+  Démo sélecteur langues . http://localhost:5173/langues-demo.html
+
+COMPTES DE DÉMONSTRATION
+  Sur la page de connexion, les boutons « Comptes de démonstration »
+  connectent en un clic : Super admin, Coordination, Étudiant, Entreprise.
+  Les adresses et le mot de passe figurent dans js/store.js
+  (DEMO_ACCOUNTS et DEMO_PASSWORD).
+
+CE QUI EST SIMULÉ
+  · Toutes les données (comptes, messages, journal) restent dans votre
+    navigateur. Elles sont propres à chaque navigateur et à chaque ordinateur.
+  · Aucun e-mail réel n'est envoyé : l'envoi via Gmail, Outlook ou le relais
+    STEP-Up est simulé et visible dans la messagerie.
+  · La connexion de la boîte mail (OAuth Google / Microsoft) est simulée.
+  · Le CV public n'est visible que dans le navigateur où il a été modifié
+    (pas de serveur partagé). Le QR code pointe vers « localhost » : il ne
+    s'ouvre donc pas depuis un téléphone.
+  · Brancher un vrai serveur : voir docs/cv-module/API.md, schema.sql
+    docs/candidatures/API.md, docs/referentiels/ (schéma, seed, API)
+    et docs/stages/ (schéma, API, modèles d'e-mail).
+
+REMETTRE À ZÉRO
+  Connectez-vous en super admin > Paramètres > Réinitialiser.
+
+SANS CONNEXION INTERNET
+  Tout fonctionne, sauf le QR code du CV (bibliothèque chargée en ligne) :
+  le lien de partage reste disponible. Les polices Google Fonts sont
+  remplacées par les polices du système.
+
+PRÉREQUIS
+  Windows 10 ou 11 (PowerShell est intégré). Aucune installation.
