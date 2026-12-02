@@ -122,7 +122,6 @@ PAGES
   Connexion / inscription  http://localhost:5173/connexion.html
   Espace connecté ........ http://localhost:5173/app.html
   CV public (exemple) .... http://localhost:5173/cv/grace-mbuyi
-  Démo sélecteur langues . http://localhost:5173/langues-demo.html
 
 COMPTES DE DÉMONSTRATION
   Sur la page de connexion, les boutons « Comptes de démonstration »
