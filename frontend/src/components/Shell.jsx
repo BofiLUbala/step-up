@@ -1,0 +1,93 @@
+import React, { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Icon } from "./ui.jsx";
+import { useLocalPref, useSUData } from "../lib/hooks.js";
+import { NAV, titleFor } from "../routes.js";
+
+function counts(SU, me, path) {
+  if (path === "/messages") return SU.Msg.unread(me);
+  if (path === "/candidatures" || path === "/coord/candidatures") return SU.Jobs.counts();
+  if (path === "/admin/utilisateurs") return SU.db.users.filter((u) => u.statut === "en_attente").length;
+  if (path === "/universite/codes") return (SU.db.stageRequests || []).filter((r) => r.university_id === me.university_id && r.status === "pending_department").length;
+  return 0;
+}
+
+function RightPanel({ SU, me, onClose }) {
+  const db = SU.db, alerts = [];
+  const pend = db.users.filter((u) => u.statut === "en_attente").length;
+  if (me.role === "superadmin" && pend) alerts.push(["hi", `Comptes en attente : ${pend}`, "#/admin/utilisateurs"]);
+  if (me.role === "superadmin") { const f = (db.authEvents || []).filter((e) => Date.now() - new Date(e.at) < 864e5).length; if (f) alerts.push(["hi", `Tentatives refusées (24 h) : ${f}`, "#/admin/securite"]); }
+  if (["coordination", "superadmin"].includes(me.role)) { const c = (db.applications || []).filter((a) => !a.withdrawn && a.coord.status === "a_examiner").length; if (c) alerts.push(["", `Candidatures à examiner : ${c}`, "#/coord/candidatures"]); }
+  const unread = SU.Msg.unread(me); if (unread) alerts.push(["lo", `Messages non lus : ${unread}`, "#/messages"]);
+  const api = !!(window.SUApi && window.SUApi.connected);
+  return (
+    <aside className="rp" id="rp" aria-label="Panneau de contrôle">
+      <div className="rp-h"><b>Contrôle</b><button type="button" className="icon-btn" onClick={onClose} aria-label="Masquer le panneau"><Icon name="x" /></button></div>
+      <section><h3>Système</h3>
+        <div className="stat"><span>Source</span><b>{api ? "API" : "Local"}</b></div>
+        <div className="stat"><span>Comptes</span><b>{db.users.length}</b></div>
+      </section>
+      <section><h3>Alertes</h3>
+        {alerts.length ? alerts.map(([s, t, h]) => <div className="alert-i" key={t}><i className={`sev ${s}`} aria-hidden="true" /><a href={h}>{t}</a></div>) : <div className="empty-a">Rien à signaler</div>}
+      </section>
+    </aside>
+  );
+}
+
+export default function Shell() {
+  const SU = useSUData();
+  const me = SU.current();
+  const nav = useNavigate(), loc = useLocation();
+  const [mode, setMode] = useLocalPref("stepup.mode2", "normal");
+  const [panel, setPanel] = useLocalPref("stepup.rp2", true);
+  const [open, setOpen] = useState(false);
+  const [lang, setLang] = useState(window.SUi18n ? window.SUi18n.lang : "fr");
+
+  useEffect(() => { if (mode === "reading") document.documentElement.setAttribute("data-mode", "reading"); else document.documentElement.removeAttribute("data-mode"); }, [mode]);
+  useEffect(() => { setOpen(false); document.title = titleFor(loc.pathname, me) + " · STEP-Up"; }, [loc.pathname]);
+  // Signal d'activité (en ligne / durée) ; session révoquée ou compte suspendu → connexion
+  useEffect(() => {
+    const beat = () => { if (!SU.current()) { nav("/connexion", { replace: true }); return; } SU.Security.touch(); };
+    beat(); const t = setInterval(() => { if (!document.hidden) beat(); }, 30000);
+    return () => clearInterval(t);
+  }, []);
+  if (!me) return null;
+
+  const items = NAV[me.role] || [];
+  const logout = () => { SU.logout(); nav("/connexion", { replace: true }); };
+  return (
+    <div className={`shell ${panel ? "with-rp" : ""} ${open ? "nav-open" : ""}`}>
+      <aside className="sb" id="sb">
+        <a href="index.html" className="brand" aria-label="STEP-Up, retour au site">
+          <svg viewBox="0 0 120 120" width="26" height="26" aria-hidden="true"><rect x="8" y="82" width="22" height="30" rx="3" fill="#E8EEF6"/><rect x="36" y="62" width="22" height="50" rx="3" fill="#E8EEF6"/><rect x="64" y="42" width="22" height="70" rx="3" fill="#1F7AE0"/><rect x="92" y="34" width="22" height="78" rx="3" fill="#F7C918"/></svg>
+          STEP-UP
+        </a>
+        <nav aria-label="Navigation">
+          {items.map((it, i) => it[0] === "#" ? <div className="sec" key={i}>{it[1]}</div> : (
+            <NavLink key={it[0]} to={it[0]} className={({ isActive }) => (isActive ? "on" : "")}>
+              <Icon name={it[2]} /><span>{it[1]}</span>{counts(SU, me, it[0]) > 0 && <span className="count">{counts(SU, me, it[0])}</span>}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="me"><span className={`av r-${me.role}`}>{(SU.name(me) || "?").slice(0, 2).toUpperCase()}</span><div><b>{SU.name(me)}</b><small>{me.email}</small></div></div>
+      </aside>
+      <div className="main">
+        <header className="top">
+          <button type="button" className="icon-btn burger" onClick={() => setOpen((o) => !o)} aria-label="Menu" aria-expanded={open}><Icon name="menu" /></button>
+          <div className="crumb"><b>{titleFor(loc.pathname, me)}</b></div>
+          <div className="sp" />
+          <div className="ind-tools">
+            <button type="button" className="tbtn" onClick={() => { window.SUi18n.toggle(); setLang(window.SUi18n.lang); }} aria-label="Changer de langue">{lang === "en" ? "EN" : "FR"}</button>
+            <button type="button" className="tbtn" aria-pressed={mode === "reading"} onClick={() => setMode(mode === "reading" ? "normal" : "reading")} aria-label="Mode lecture" title="Mode lecture"><Icon name="book" /></button>
+            <button type="button" className="tbtn" aria-pressed={panel} onClick={() => setPanel(!panel)} aria-label="Panneau de contrôle" title="Panneau de contrôle"><Icon name="panel" /></button>
+          </div>
+          <a className="icon-btn" href="#/messages" aria-label="Messagerie"><Icon name="mail" /></a>
+          <button type="button" className="icon-btn" onClick={logout} aria-label="Se déconnecter" title="Se déconnecter"><Icon name="logout" /></button>
+        </header>
+        <main className="view-host"><Outlet /></main>
+      </div>
+      {panel && mode !== "reading" && <RightPanel SU={SU} me={me} onClose={() => setPanel(false)} />}
+      {open && <div className="scrim show" onClick={() => setOpen(false)} />}
+    </div>
+  );
+}

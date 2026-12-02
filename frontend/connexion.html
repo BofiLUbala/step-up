@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Connexion · STEP-Up</title>
+<script>
+  // Ancienne adresse : la connexion fait désormais partie de l'application React.
+  var h = location.hash.replace("#", "");
+  location.replace("app.html#/" + (h.indexOf("inscription") === 0 ? "inscription" : "connexion"));
+</script></head><body></body></html>

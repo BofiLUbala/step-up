@@ -74,6 +74,8 @@
   }
 
   function enhance(input) {
+    // Champs gérés par React (composant PhoneInput) : ne pas déplacer leurs nœuds DOM.
+    if (input.closest("[data-react]") && !input.closest("[data-legacy]")) return;
     if (input.dataset.phone) return;
     input.dataset.phone = "1";
     input.setAttribute("inputmode", "tel");

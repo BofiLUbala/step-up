@@ -21,7 +21,6 @@
   const STATUTS = { actif: "Actif", en_attente: "En attente", suspendu: "Suspendu" };
   const PROVIDERS = {
     gmail: { name: "Gmail", api: "Gmail API", scope: "gmail.send" },
-    outlook: { name: "Outlook / Microsoft 365", api: "Microsoft Graph", scope: "Mail.Send" },
     relay: { name: "Relais STEP-Up", api: "SMTP STEP-Up", scope: "Reply-To" },
   };
 
@@ -52,7 +51,6 @@
   function detectProvider(email) {
     const d = (email.split("@")[1] || "").toLowerCase();
     if (/(^|\.)(gmail|googlemail)\./.test(d)) return "gmail";
-    if (/(^|\.)(outlook|hotmail|live|msn)\./.test(d)) return "outlook";
     return "relay";
   }
   const pad = (n) => String(n).padStart(4, "0");
@@ -66,11 +64,11 @@
       { prenom: "Admin", nom: "STEP-Up", email: "admin@stepup.example", role: "superadmin", statut: "actif", org: "STEP-Up Program", tel: "+243 810 000 001", last: 0 },
       { prenom: "Équipe", nom: "Coordination", email: "coordination@stepup.example", role: "coordination", statut: "actif", org: "The Colibri Student", tel: "+243 810 000 002", last: 1 },
       { prenom: "Grâce", nom: "Mbuyi", email: "grace.mbuyi@example.com", role: "etudiant", statut: "actif", univ: "Université de Kinshasa", suId: "SU-C1-027-0001", tel: "+243 820 111 222", mail: { provider: "gmail", connected: true, connectedAt: ago(9) }, last: 0 },
-      { prenom: "Patrick", nom: "Kabongo", email: "patrick.kabongo@example.com", role: "etudiant", statut: "actif", univ: "Université Protestante au Congo", suId: "SU-C1-027-0002", mail: { provider: "outlook", connected: true, connectedAt: ago(7) }, last: 2 },
+      { prenom: "Patrick", nom: "Kabongo", email: "patrick.kabongo@example.com", role: "etudiant", statut: "actif", univ: "Université Protestante au Congo", suId: "SU-C1-027-0002", mail: { provider: "relay", connected: false }, last: 2 },
       { prenom: "Ruth", nom: "Ilunga", email: "ruth.ilunga@example.com", role: "etudiant", statut: "en_attente", univ: "ISC Kinshasa", last: null },
       { prenom: "Junior", nom: "Tshibangu", email: "junior.tshibangu@example.com", role: "etudiant", statut: "actif", univ: "ISTA", last: 4 },
       { prenom: "Sarah", nom: "Kalonji", email: "sarah.kalonji@example.com", role: "etudiant", statut: "suspendu", univ: "UNIKIN", last: 21 },
-      { prenom: "Service", nom: "RH", email: "rh@horizon-finance.example", role: "entreprise", statut: "actif", org: "Horizon Finance SA", mail: { provider: "outlook", connected: true, connectedAt: ago(12) }, last: 1 },
+      { prenom: "Service", nom: "RH", email: "rh@horizon-finance.example", role: "entreprise", statut: "actif", org: "Horizon Finance SA", mail: { provider: "relay", connected: false }, last: 1 },
       { prenom: "Recrutement", nom: "Lumen", email: "jobs@lumen-telecom.example", role: "entreprise", statut: "actif", org: "Lumen Télécom", last: 3 },
       { prenom: "Direction", nom: "Nzela", email: "contact@nzela-logistique.example", role: "entreprise", statut: "en_attente", org: "Nzela Logistique", last: null },
     ];
@@ -91,7 +89,7 @@
       users,
       messages: [
         m("coordination@stepup.example", "grace.mbuyi@example.com", "Convocation · entretien Horizon Finance", "Bonjour Grâce,\n\nVotre profil a été retenu dans la short-list pour le poste d’assistante administrative chez Horizon Finance SA. L’entretien aura lieu jeudi à 10 h.\n\nMerci de confirmer votre présence.\n\nLa Coordination STEP-Up", 0, false, "relay"),
-        m("rh@horizon-finance.example", "grace.mbuyi@example.com", "Votre candidature · Comptable junior", "Bonjour,\n\nNous avons bien reçu votre candidature au poste de comptable junior. Nous reviendrons vers vous après le comité du 30 juin.\n\nService RH · Horizon Finance SA", 1, true, "outlook"),
+        m("rh@horizon-finance.example", "grace.mbuyi@example.com", "Votre candidature · Comptable junior", "Bonjour,\n\nNous avons bien reçu votre candidature au poste de comptable junior. Nous reviendrons vers vous après le comité du 30 juin.\n\nService RH · Horizon Finance SA", 1, true, "relay"),
         m("grace.mbuyi@example.com", "coordination@stepup.example", "Atelier Excel · attestation", "Bonjour,\n\nPourriez-vous m’envoyer l’attestation de présence de l’atelier « Excel pour l’entreprise » ?\n\nMerci,\nGrâce", 2, true, "gmail"),
         m("coordination@stepup.example", "rh@horizon-finance.example", "Short-list · Assistant(e) administratif(ve)", "Bonjour,\n\nVous trouverez dans votre espace la short-list de deux profils formés et vérifiés pour le volet 2B.\n\nLa Coordination STEP-Up", 1, false, "relay"),
         m("contact@nzela-logistique.example", "admin@stepup.example", "Validation de notre compte entreprise", "Bonjour,\n\nNous venons de créer notre compte sur STEP-Up et souhaitons publier une offre d’agent de saisie. Pouvez-vous valider notre accès ?\n\nCordialement,\nNzela Logistique", 0, false, "relay"),
@@ -400,7 +398,6 @@
   /* ── e-mail : adaptateur fournisseur ──
      Chaque utilisateur envoie depuis l'adresse renseignée à l'inscription.
      · Gmail   : OAuth 2.0 (scope gmail.send) → POST gmail.googleapis.com/gmail/v1/users/me/messages/send
-     · Outlook : OAuth 2.0 (scope Mail.Send)  → POST graph.microsoft.com/v1.0/me/sendMail
      · Autres  : relais SMTP du serveur STEP-Up, avec Reply-To = adresse de l'utilisateur
      Les jetons OAuth restent côté serveur ; le navigateur n'appelle que /api/mail/*. */
   const Mail = {
@@ -1871,6 +1868,12 @@
     }
   }
 
+  function dropMicrosoft() { // Microsoft/Outlook retiré : bascule des anciennes données vers le relais STEP-Up
+    let n = 0;
+    (db.users || []).forEach((u) => { if (u.mail && u.mail.provider === "outlook") { u.mail = { provider: "relay", connected: false }; n++; } });
+    (db.messages || []).forEach((m) => { if (m.via === "outlook") { m.via = "relay"; n++; } });
+    if (n) save();
+  }
   async function ready() {
     try { db = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (_) { db = null; }
     if (!db) await seed();
@@ -1881,6 +1884,7 @@
     if (db.universities && !db.stageCodes) { await migrateV5(); save(); }
     if (db.stageCodes && !db.stageRequests) { await migrateV6(); save(); }
     if (db.stageRequests && !db.valve && window.indexedDB) { try { await migrateV7(); save(); } catch (e) { console.warn("e-Valve : stockage des fichiers indisponible", e); } }
+    dropMicrosoft();
     return api;
   }
   async function resetDemo() { localStorage.removeItem(KEY); setSession(null); try { await Files.clear(); } catch (_) {} await seed(); seedCVs(); seedJobs(); migrateV4(); await migrateV5(); await migrateV6(); try { await migrateV7(); } catch (_) {} save(); }

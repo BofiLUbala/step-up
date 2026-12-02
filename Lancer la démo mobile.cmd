@@ -1,5 +1,7 @@
 @echo off
 title STEP-Up - demo mobile
-cd /d "%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0serve.ps1" -Port 5173 -Open -Page presentation-mobile.html
+cd /d "%~dp0frontend"
+if not exist node_modules call npm install
+start "" http://localhost:5173/presentation-mobile.html
+node node_modulesiteinite.js --port 5173 --strictPort
 pause

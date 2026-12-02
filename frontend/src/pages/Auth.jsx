@@ -1,0 +1,175 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Button, Field, Icon, PasswordPair, PhoneInput, pwValid } from "../components/ui.jsx";
+import { HOME } from "../routes.js";
+
+/* Connexion Google : Google Identity Services, Client ID fourni par l'API (/api/auth/config/). */
+function GoogleButton({ onCredential }) {
+  const ref = useRef(null);
+  const [state, setState] = useState("loading"); // loading | ready | off
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const cfg = window.SUApi && (await window.SUApi.config());
+      if (!alive) return;
+      if (!cfg || !cfg.google_client_id) { setState("off"); return; }
+      await new Promise((res, rej) => {
+        if (window.google && window.google.accounts) return res();
+        const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+      }).catch(() => setState("off"));
+      if (!alive || !window.google) return;
+      window.google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: (r) => onCredential(r.credential), ux_mode: "popup" });
+      window.google.accounts.id.renderButton(ref.current, { theme: "outline", size: "large", text: "continue_with", shape: "rectangular", width: 320, locale: "fr" });
+      setState("ready");
+    })();
+    return () => { alive = false; };
+  }, []);
+  return (
+    <div className="g-wrap">
+      <div ref={ref} hidden={state !== "ready"} />
+      {state !== "ready" && (
+        <button type="button" className="btn btn-ghost btn-block g-btn" disabled title={state === "off" ? "Connexion Google à activer : GOOGLE_CLIENT_ID dans backend/.env" : ""}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 24c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.6 14.7a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 4.6c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 7.3l3.8 3c.9-2.7 3.4-4.7 6.4-4.7z"/></svg>
+          {state === "off" ? "Google : à configurer" : "Chargement…"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Frame({ title, sub, children }) {
+  useEffect(() => { document.title = title + " · STEP-Up"; }, [title]);
+  return (
+    <div className="auth">
+      <div className="auth-card">
+        <a href="index.html" className="auth-brand">STEP-UP</a>
+        <h1>{title}</h1>{sub && <p className="auth-sub">{sub}</p>}
+        {children}
+      </div>
+      <button type="button" className="lang-fab" onClick={() => window.SUi18n.toggle()} aria-label="Changer de langue">FR / EN</button>
+    </div>
+  );
+}
+
+export function Login() {
+  const SU = window.SU, nav = useNavigate();
+  const [email, setEmail] = useState(""), [pw, setPw] = useState(""), [rem, setRem] = useState(true), [err, setErr] = useState("");
+  const [show, setShow] = useState(false);
+  const go = (u) => nav(HOME(u), { replace: true });
+  async function submit(e) {
+    e && e.preventDefault();
+    setErr("");
+    if (!SU.validEmail(email.trim()) || !pw) { setErr("Saisissez votre e-mail et votre mot de passe."); return; }
+    const r = await SU.login(email.trim(), pw, rem);
+    if (!r.ok) { setErr(r.err); return; }
+    go(r.user);
+  }
+  async function google(credential) {
+    setErr("");
+    const r = await SU.loginGoogle(credential, rem);
+    if (!r.ok) setErr(r.err); else go(r.user);
+  }
+  const demo = SU.DEMO_ACCOUNTS.map((e) => SU.byEmail(e)).filter(Boolean);
+  return (
+    <Frame title="Connexion">
+      <GoogleButton onCredential={google} />
+      <div className="or"><span>ou avec votre e-mail</span></div>
+      <form onSubmit={(e) => e.preventDefault()} noValidate className="auth-form">
+        <Field label="E-mail" id="lEmail"><input className="input" id="lEmail" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></Field>
+        <Field label="Mot de passe" id="lPw">
+          <div className="pw-wrap"><input className="input" id="lPw" type={show ? "text" : "password"} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <button type="button" className="icon-btn" onClick={() => setShow((s) => !s)} aria-label={show ? "Masquer le mot de passe" : "Afficher le mot de passe"}><Icon name="eye" /></button></div>
+        </Field>
+        <div className="auth-row"><label className="check"><input type="checkbox" checked={rem} onChange={(e) => setRem(e.target.checked)} />Rester connecté</label><Link to="/mot-de-passe" className="lnk">Mot de passe oublié ?</Link></div>
+        {err && <div className="alert err" role="alert">{err}</div>}
+        <Button type="submit" className="btn-block" onClick={submit} busyLabel="Connexion…">Se connecter</Button>
+      </form>
+      <p className="auth-alt">Pas encore de compte ? <Link to="/inscription" className="lnk">Créer un compte</Link></p>
+      {demo.length > 0 && (
+        <details className="demo"><summary>Comptes de démonstration</summary>
+          <div className="demo-list">{demo.map((u) => <button type="button" key={u.email} className="chip" onClick={() => { setEmail(u.email); setPw(SU.DEMO_PASSWORD); }}>{SU.ROLES[u.role]}</button>)}</div>
+        </details>
+      )}
+    </Frame>
+  );
+}
+
+export function Register() {
+  const SU = window.SU, nav = useNavigate();
+  const [role, setRole] = useState("etudiant");
+  const [f, setF] = useState({ prenom: "", nom: "", email: "", tel: "", org: "", adresse: "" });
+  const [pw, setPw] = useState(""), [pw2, setPw2] = useState("");
+  const [cgu, setCgu] = useState(false), [err, setErr] = useState(""), [done, setDone] = useState(null);
+  const [country, setCountry] = useState("CD");
+  const refs = { ccs: useRef(null), uni: useRef(null), lvl: useRef(null), fil: useRef(null) };
+  const ctl = useRef({});
+  const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e });
+  // Sélecteurs du référentiel (pays/ville, université, niveau, filière) : composants existants de js/ref.js
+  useEffect(() => {
+    const R = window.SURef;
+    Object.values(refs).forEach((r) => r.current && (r.current.innerHTML = ""));
+    ctl.current.ccs = R.CountryCitySelect(refs.ccs.current, { country: "CD", city: "Kinshasa", required: true, labels: { country: "Pays", city: "Ville" }, onChange: (v) => setCountry(v.country || "CD") });
+    if (role === "etudiant") {
+      ctl.current.uni = R.UniversityAutocomplete(refs.uni.current, { required: true });
+      ctl.current.lvl = R.IncrementalSelect(refs.lvl.current, { label: "Niveau", required: true, requiredMsg: "Choisissez votre niveau.", items: SU.Ref.levels().map((l) => ({ value: l.id, label: l.label, hint: l.hint, keys: l.keys })) });
+      ctl.current.fil = R.AssistedInput(refs.fil.current, { label: "Filière", required: true, requiredMsg: "Indiquez votre filière.", source: () => SU.Ref.fields().map((x) => x.name), createHint: "Nouvelle filière" });
+    }
+  }, [role]);
+  async function submit(e) {
+    e && e.preventDefault(); setErr("");
+    const c = ctl.current, loc = c.ccs.get(), u = role === "etudiant" ? c.uni.get() : {};
+    const compErr = [c.ccs.validate(), ...(role === "etudiant" ? [c.uni.validate(), c.lvl.validate(), c.fil.validate()] : [])].filter(Boolean);
+    if (!f.prenom.trim() || !f.nom.trim() || !SU.validEmail(f.email.trim()) || compErr.length || (role === "entreprise" && (!f.org.trim() || f.adresse.trim().length < 8))) { setErr("Complétez les champs signalés."); return; }
+    if (!pwValid(pw)) { setErr("Mot de passe : 8 caractères minimum, avec une lettre et un chiffre."); return; }
+    if (pw !== pw2) { setErr("Les mots de passe ne correspondent pas."); return; }
+    if (!cgu) { setErr("Acceptez les conditions d’utilisation."); return; }
+    const d = { role, prenom: f.prenom, nom: f.nom, email: f.email, tel: f.tel, org: f.org, adresse: f.adresse, pays: loc.country, ville: loc.city,
+      university_id: u.university_id, university_other: u.other, niveau: role === "etudiant" ? c.lvl.get() : "", filiere: role === "etudiant" ? c.fil.get() : "" };
+    const r = await SU.register(d, pw);
+    if (!r.ok) { setErr(r.err); return; }
+    if (r.pending) { setDone("pending"); return; }
+    nav(HOME(r.user), { replace: true });
+  }
+  async function google(credential) {
+    const r = await SU.loginGoogle(credential, true, role);
+    if (!r.ok) setErr(r.err); else if (r.pending) setDone("pending"); else nav(HOME(r.user), { replace: true });
+  }
+  if (done) return <Frame title="Compte créé" sub="Votre compte entreprise sera activé après validation. Vous recevrez un e-mail."><Link to="/connexion" className="btn btn-primary btn-block">Retour à la connexion</Link></Frame>;
+  return (
+    <Frame title="Créer un compte">
+      <div className="role-tabs" role="tablist" aria-label="Type de compte">
+        {[["etudiant", "Étudiant"], ["entreprise", "Entreprise"]].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={role === k} className={role === k ? "on" : ""} onClick={() => setRole(k)}>{l}</button>)}
+      </div>
+      <GoogleButton onCredential={google} />
+      <div className="or"><span>ou remplissez le formulaire</span></div>
+      <form onSubmit={(e) => e.preventDefault()} noValidate className="auth-form">
+        {role === "entreprise" && <Field label="Raison sociale" id="rOrg"><input className="input" id="rOrg" value={f.org} onChange={set("org")} autoComplete="organization" /></Field>}
+        <div className="g2"><Field label="Prénom" id="rPrenom"><input className="input" id="rPrenom" value={f.prenom} onChange={set("prenom")} autoComplete="given-name" /></Field>
+          <Field label="Nom" id="rNom"><input className="input" id="rNom" value={f.nom} onChange={set("nom")} autoComplete="family-name" /></Field></div>
+        <Field label="E-mail" id="rEmail"><input className="input" id="rEmail" type="email" value={f.email} onChange={set("email")} autoComplete="email" /></Field>
+        <PhoneInput id="rTel" value={f.tel} onChange={(v) => setF({ ...f, tel: v })} country={country} optional />
+        <div ref={refs.ccs} />
+        {role === "entreprise" && <Field label="Adresse du siège" id="rAdr"><input className="input" id="rAdr" value={f.adresse} onChange={set("adresse")} autoComplete="street-address" /></Field>}
+        {role === "etudiant" && <><div ref={refs.uni} /><div ref={refs.lvl} /><div ref={refs.fil} /></>}
+        <PasswordPair value={pw} confirm={pw2} onChange={setPw} onConfirm={setPw2} idp="rPw" />
+        <label className="check"><input type="checkbox" checked={cgu} onChange={(e) => setCgu(e.target.checked)} />J’accepte les conditions d’utilisation.</label>
+        {err && <div className="alert err" role="alert">{err}</div>}
+        <Button type="submit" className="btn-block" onClick={submit} busyLabel="Création…">Créer mon compte</Button>
+      </form>
+      <p className="auth-alt">Déjà inscrit ? <Link to="/connexion" className="lnk">Se connecter</Link></p>
+    </Frame>
+  );
+}
+
+export function Forgot() {
+  const [email, setEmail] = useState(""), [sent, setSent] = useState(false);
+  return (
+    <Frame title="Mot de passe oublié" sub={sent ? "Si un compte existe pour cette adresse, un lien vient d’être envoyé." : "Recevez un lien de réinitialisation."}>
+      {!sent && <form className="auth-form" onSubmit={(e) => e.preventDefault()} noValidate>
+        <Field label="E-mail" id="fEmail"><input className="input" id="fEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></Field>
+        <Button className="btn-block" busyLabel="Envoi…" onClick={async () => { await window.SU.forgot(email); setSent(true); }}>Envoyer le lien</Button>
+      </form>}
+      <p className="auth-alt"><Link to="/connexion" className="lnk">Retour à la connexion</Link></p>
+    </Frame>
+  );
+}

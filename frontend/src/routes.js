@@ -1,0 +1,13 @@
+export const NAV = {
+  etudiant: [["/tableau", "Accueil", "home"], ["/emplois", "Offres", "bag"], ["/cohorte", "Cohorte 1", "id"], ["/cv", "Mon CV", "cv"], ["/stage-academique", "Stage académique", "key"], ["/agenda", "Rendez-vous", "pulse"], ["/actualites", "Actualités", "news"], ["/e-valve", "e-Valve", "board"], ["/messages", "Messages", "mail"], ["/profil", "Profil", "user"]],
+  entreprise: [["/tableau", "Accueil", "home"], ["/offres", "Mes offres", "bag"], ["/candidatures", "Candidatures", "inbox"], ["/agenda", "Agenda", "pulse"], ["/stagiaires", "Stagiaires", "check"], ["/stages/messages", "Établissements", "users"], ["/actualites", "Actualités", "news"], ["/e-valve", "e-Valve", "board"], ["/messages", "Messages", "mail"], ["/profil", "Profil", "user"]],
+  universite: [["/universite", "Accueil", "home"], ["/universite/codes", "Codes de stage", "key"], ["/universite/cotations", "Cotations", "check"], ["/stages/messages", "Maîtres de stage", "users"], ["/actualites", "Actualités", "news"], ["/e-valve", "e-Valve", "board"], ["/messages", "Messages", "mail"], ["/profil", "Profil", "user"]],
+  coordination: [["/tableau", "Accueil", "home"], ["/coord/candidatures", "Candidatures", "inbox"], ["/coord/cohorte", "Cohorte 1", "id"], ["/agenda", "Rendez-vous", "pulse"], ["/actualites", "Actualités", "news"], ["/e-valve", "e-Valve", "board"], ["/messages", "Messages", "mail"], ["/profil", "Profil", "user"]],
+  superadmin: [["/admin", "Vue d’ensemble", "grid"], ["/admin/utilisateurs", "Utilisateurs", "users"], ["/admin/securite", "Sécurité", "shield"], ["/coord/candidatures", "Candidatures", "inbox"], ["/coord/cohorte", "Cohorte 1", "id"], ["/admin/referentiels", "Référentiels", "globe"], ["/admin/journal", "Journal", "pulse"], ["/admin/parametres", "Paramètres", "sliders"], ["#", "Commun"], ["/actualites", "Actualités", "news"], ["/messages", "Messages", "mail"], ["/profil", "Profil", "user"]],
+};
+export const HOME = (me) => (me.role === "superadmin" ? "/admin" : me.role === "universite" ? "/universite" : "/tableau");
+export function titleFor(path, me) {
+  const all = Object.values(NAV).flat();
+  const hit = (me && (NAV[me.role] || []).find((x) => x[0] === path)) || all.find((x) => x[0] === path);
+  return hit ? hit[1] : "STEP-Up";
+}

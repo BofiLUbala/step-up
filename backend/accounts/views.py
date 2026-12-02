@@ -23,6 +23,13 @@ _DUMMY_HASH = make_password("stepup-dummy-password-0")
 GENERIC_ERROR = "E-mail ou mot de passe incorrect."
 
 
+def verify_google_token(credential):
+    """Vérifie la signature, l'audience et l'émetteur du jeton d'identité Google ; renvoie ses revendications."""
+    from google.auth.transport import requests as g_requests
+    from google.oauth2 import id_token
+    return id_token.verify_oauth2_token(credential, g_requests.Request(), settings.GOOGLE_CLIENT_ID)
+
+
 def _set_refresh_cookie(resp, token):
     c = settings.REFRESH_COOKIE
     resp.set_cookie(c["key"], token, max_age=int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
@@ -113,6 +120,60 @@ class LoginView(APIView):
         user.save(update_fields=["failed_logins", "locked_until", "last_login"])
         audit(request, "Connexion", user, actor=user)
         return _tokens_response(user, session=_open_session(request, user))
+
+
+class ConfigView(APIView):
+    """Configuration publique du front (aucune donnée sensible)."""
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        return Response({"google_client_id": settings.GOOGLE_CLIENT_ID or None})
+
+
+class GoogleLoginView(APIView):
+    """Connexion / inscription avec Google. Le jeton est vérifié côté serveur, jamais côté navigateur."""
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    def post(self, request):
+        if not settings.GOOGLE_CLIENT_ID:
+            return Response({"detail": "Connexion Google non configurée sur ce serveur."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        credential = str(request.data.get("credential", ""))[:4096]
+        try:
+            claims = verify_google_token(credential)
+        except Exception:
+            AuthEvent.record(request, AuthEvent.Kind.LOGIN_FAILED, "", "Google : jeton invalide")
+            return Response({"detail": "Connexion Google refusée."}, status=status.HTTP_401_UNAUTHORIZED)
+        email = str(claims.get("email", "")).lower()
+        if not email or not claims.get("email_verified"):
+            AuthEvent.record(request, AuthEvent.Kind.LOGIN_FAILED, email, "Google : e-mail non vérifié")
+            return Response({"detail": "Adresse Google non vérifiée."}, status=status.HTTP_401_UNAUTHORIZED)
+        user = User.objects.filter(email__iexact=email).first()
+        created = False
+        if user is None:
+            role = request.data.get("role") if request.data.get("role") in (Role.ETUDIANT, Role.ENTREPRISE) else Role.ETUDIANT
+            user = User.objects.create_user(email=email, password=None, role=role,
+                                            first_name=str(claims.get("given_name", ""))[:150], last_name=str(claims.get("family_name", ""))[:150],
+                                            statut=Statut.EN_ATTENTE if role == Role.ENTREPRISE else Statut.ACTIF)
+            user.set_unusable_password()  # compte Google : pas de mot de passe local tant que l'utilisateur n'en définit pas
+            user.save(update_fields=["password"])
+            created = True
+            audit(request, "Inscription (Google)", user, user.get_role_display(), actor=user)
+        if user.statut == Statut.SUSPENDU:
+            AuthEvent.record(request, AuthEvent.Kind.LOGIN_FAILED, email, "Compte suspendu (Google)", user)
+            return Response({"detail": "Ce compte est suspendu. Contactez la Coordination STEP-Up."}, status=status.HTTP_403_FORBIDDEN)
+        if user.statut == Statut.EN_ATTENTE:
+            if created:
+                return Response({"pending": True, "user": UserSerializer(user).data}, status=status.HTTP_201_CREATED)
+            AuthEvent.record(request, AuthEvent.Kind.LOGIN_FAILED, email, "Compte en attente de validation (Google)", user)
+            return Response({"detail": "Votre compte est en attente de validation par le Super administrateur STEP-Up."}, status=status.HTTP_403_FORBIDDEN)
+        user.last_login = timezone.now()
+        user.save(update_fields=["last_login"])
+        audit(request, "Connexion (Google)", user, actor=user)
+        return _tokens_response(user, status.HTTP_201_CREATED if created else status.HTTP_200_OK, _open_session(request, user))
 
 
 class RefreshView(APIView):

@@ -11,6 +11,19 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _load_env():
+    """Charge backend/.env (CLE=valeur) sans écraser les variables déjà définies."""
+    f = BASE_DIR / ".env"
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip())
+
+
+_load_env()
+
+
 def _secret_key():
     env = os.environ.get("DJANGO_SECRET_KEY")
     if env:
@@ -123,6 +136,9 @@ REFRESH_COOKIE = {
     "secure": not DEBUG,
     "samesite": "Strict",
 }
+
+# Connexion Google : Client ID OAuth « Application Web » (Google Cloud Console). Public, pas un secret.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 
 # Verrouillage du compte après échecs de connexion
 LOGIN_MAX_FAILURES = 5

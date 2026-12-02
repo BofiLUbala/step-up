@@ -92,6 +92,14 @@
       return r;
     },
     security(hours = 24) { return Api.get(`/auth/admin/security/?hours=${encodeURIComponent(hours)}`); },
+    /** Configuration publique (ex. Client ID Google). */
+    async config() { const r = await call("/auth/config/", { timeout: 2000 }); return r.ok ? r.data : null; },
+    /** Connexion ou inscription avec Google : le jeton signé par Google est vérifié par le serveur. */
+    async google(credential, role) {
+      const r = await call("/auth/google/", { method: "POST", body: { credential, role } });
+      if (r.ok && r.data.access) access = r.data.access;
+      return r.ok ? { ok: true, user: r.data.user, pending: !!r.data.pending } : { ok: false, err: firstError(r.data) };
+    },
   };
   window.SUApi = Api;
 
@@ -145,5 +153,16 @@
     };
 
     SU.logout = () => { Api.logout(); return localLogout(); };
+
+    /** Google : nécessite l API (vérification du jeton côté serveur). */
+    SU.loginGoogle = async (credential, remember, role) => {
+      if (!(await Api.available())) return { ok: false, err: "Connexion Google indisponible : le serveur STEP-Up est hors ligne." };
+      const r = await Api.google(credential, role);
+      if (!r.ok) { SU.Security.log("login_fail", "", "Google : " + r.err); return r; }
+      if (r.pending) return { ok: true, pending: true };
+      const u = mirrorLocalUser(SU, r.user);
+      SU.Security.startSession(u, remember, "google");
+      return { ok: true, user: u, via: "google" };
+    };
   });
 })();

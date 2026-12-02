@@ -1,35 +1,30 @@
-# STEP-Up · site et plateforme (prototype)
+# STEP-Up · plateforme
 
-| Page | Accès |
-|---|---|
-| `index.html` | Site public, ouvert aux visiteurs sans compte |
-| `connexion.html` | Connexion, création de compte (étudiant / entreprise), mot de passe oublié |
-| `app.html` | Espace connecté : tableau de bord, messagerie, profil, administration (super admin) |
-
-## Lancer en local
-
-```powershell
-powershell -ExecutionPolicy Bypass -File serve.ps1
+```
+backend/    API Django + DRF + JWT (comptes, sessions, messagerie, offres, candidatures, sécurité)
+frontend/   Application React (Vite) + site public ; modules métier encore en JS « classique » dans public/js
+docs/       Spécifications d'API, schémas SQL, rapport d'audit
 ```
 
-Puis ouvrir http://localhost:5173. Les pages connectées doivent être servies en `http://` (pas en double-clic sur le fichier).
+## Lancer
 
-## Comptes de démonstration
+Double-cliquer sur `Lancer STEP-Up.cmd` (Node.js 18+ requis ; l'API démarre aussi si elle est installée avec `backend/Installer l API.cmd`).
+Manuellement : `cd backend && .venv\Scripts\python.exe manage.py runserver` puis `cd frontend && npm install && npm run dev` → http://localhost:5173.
+En développement, Vite relaie `/api` vers Django (même origine : pas de CORS, cookie JWT HttpOnly).
 
-Boutons « Comptes de démonstration » sur `connexion.html`. Adresses et mot de passe : `DEMO_ACCOUNTS` et `DEMO_PASSWORD` dans `js/store.js`.
-Super admin → Paramètres → « Réinitialiser » remet toutes les données à l’état initial.
+## Connexion
 
-## Ce qui est simulé (à brancher sur un serveur)
+- **Saisie manuelle** : e-mail + mot de passe (8 caractères minimum, lettres et chiffres, confirmation vérifiée à la frappe).
+- **Google** : bouton « Continuer avec Google ». Créer un *ID client OAuth* de type « Application Web » dans Google Cloud Console
+  (origine JavaScript autorisée : `http://localhost:5173`), puis renseigner `GOOGLE_CLIENT_ID=…` dans `backend/.env` et redémarrer l'API.
+  Le jeton Google est vérifié par le serveur ; un nouvel utilisateur Google devient étudiant (ou entreprise en attente de validation).
+- Microsoft / Outlook a été retiré : envoi des e-mails par Gmail ou par le relais STEP-Up.
 
-Toutes les données vivent dans le `localStorage` du navigateur (`js/store.js`). Pour la production :
+## Migration React (par étapes)
 
-- **Authentification** : remplacer `login`, `register`, `forgot`… par des appels à l’API (mots de passe hachés côté serveur, sessions en cookie `HttpOnly`).
-- **Messagerie e-mail** : renseigner `CONFIG.apiBase` dans `js/store.js` et implémenter côté serveur :
-  - `GET /mail/oauth/gmail/start` → OAuth Google, scope `gmail.send`
-  - `GET /mail/oauth/outlook/start` → OAuth Microsoft, scope `Mail.Send`
-  - `POST /mail/send` `{ via, from, to[], subject, text }` → Gmail API `users.messages.send`, Microsoft Graph `/me/sendMail`, ou relais SMTP STEP-Up (`Reply-To` = adresse de l’utilisateur).
-  Les jetons OAuth restent sur le serveur, jamais dans le navigateur.
-- **Actualités et e-Valve** : les fichiers (avis PDF/JPEG, couvertures) sont stockés dans IndexedDB (`SU.Files`). Le contrôle d’accès de la Student Valve doit être appliqué par le serveur. Le schéma, les politiques RLS et les endpoints sont décrits dans `docs/actualites-evalve/API.md`.
+Réécrits en React : connexion, inscription, mot de passe oublié, coquille (menus, panneau), tableaux de bord, messagerie, profil,
+utilisateurs, sécurité & sessions, journal, paramètres. Encore en JS classique, affichés dans React sans changement :
+CV, Cohorte 1, offres et candidatures, agenda, stages et cotations, actualités et e-Valve, référentiels.
 
 ## Backend Django + JWT (nouveau)
 
