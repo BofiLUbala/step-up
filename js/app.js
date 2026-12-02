@@ -134,7 +134,9 @@
   }
   const stagger = (root, sel) => $$(sel, root).forEach((el, i) => { el.classList.add("rv"); el.style.animationDelay = i * 60 + "ms"; });
   function download(name, rows) {
-    const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+    // Anti-injection de formules (Excel/LibreOffice) : une cellule commençant par = + - @ tab ou CR est préfixée d'une apostrophe.
+    const csvCell = (c) => { let s = String(c ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return s.replace(/"/g, '""'); };
+    const csv = rows.map((r) => r.map((c) => `"${csvCell(c)}"`).join(";")).join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" })); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -175,6 +177,8 @@
     "/admin/journal": { t: "Journal d’audit", r: vAudit, roles: ["superadmin"] },
     "/admin/parametres": { t: "Paramètres", r: vSettings, roles: ["superadmin"] },
   };
+  // Titre affiché : le même libellé que le menu du rôle (ex. « Messagerie établissements » pour une entreprise)
+  const routeTitle = (p) => { const n = (NAV[me.role] || []).find((x) => x[0] === p); return n ? n[1] : ROUTES[p].t; };
   const home = () => me.role === "superadmin" ? "/admin" : me.role === "universite" ? "/universite" : "/tableau";
   const parse = () => { const [p, q] = location.hash.replace(/^#/, "").split("?"); return { path: p || home(), q: new URLSearchParams(q || "") }; };
 
@@ -197,7 +201,7 @@
       ? `<div class="sec">${l}</div>`
       : `<a href="#${p}" class="${path === p ? "on" : ""}">${ic(i)}${l}${badge(p) ? `<span class="count">${badge(p)}</span>` : ""}</a>`).join("");
     $("#me").innerHTML = `${avatar(me)}<div><b>${esc(SU.name(me))}</b><small>${esc(me.email)}</small></div>`;
-    $("#crumb").innerHTML = `${esc(SU.ROLES[me.role])} · <b>${ROUTES[path].t}</b>`;
+    $("#crumb").innerHTML = `${esc(SU.ROLES[me.role])} · <b>${routeTitle(path)}</b>`;
     $("#bell").innerHTML = ic("mail") + (unread ? '<span class="dot"></span>' : "");
     const TABS = me.role === "superadmin"
       ? [["/admin", "Accueil", "grid"], ["/admin/utilisateurs", "Comptes", "users"], ["/messages", "Messages", "mail"], ["/profil", "Profil", "user"], ["menu", "Plus", "dots"]]
@@ -213,7 +217,7 @@
       imp.innerHTML = `${ic("eye")}<span>Vue administrateur : vous êtes connecté en tant que <b style="font-weight:400">${esc(SU.name(me))}</b></span><button id="stopImp">Revenir à mon compte</button>`;
       $("#stopImp").onclick = () => { SU.stopImpersonating(); location.hash = "#/admin/utilisateurs"; render(); toast("Retour à votre compte administrateur"); };
     } else imp.hidden = true;
-    document.title = ROUTES[path].t + " · STEP-Up";
+    document.title = routeTitle(path) + " · STEP-Up";
   }
   function render() {
     me = SU.current();

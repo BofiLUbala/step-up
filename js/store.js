@@ -25,13 +25,29 @@
     relay: { name: "Relais STEP-Up", api: "SMTP STEP-Up", scope: "Reply-To" },
   };
 
+  // Hachage lent (PBKDF2-SHA256) : rend l'attaque hors-ligne coûteuse. En production : argon2id côté serveur.
+  const PBKDF2_ITER = 100000;
+  const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  function needCrypto() {
+    if (!(window.crypto && crypto.subtle)) throw new Error("Ouvrez STEP-Up via http://localhost (contexte sécurisé requis).");
+  }
   async function hash(pw, salt) {
-    const data = new TextEncoder().encode(salt + ":" + pw);
-    if (window.crypto && crypto.subtle) {
-      const b = await crypto.subtle.digest("SHA-256", data);
-      return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-    }
-    let h = 5381; for (const c of data) h = ((h << 5) + h + c) >>> 0; return "x" + h.toString(16);
+    needCrypto();
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(pw)), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: PBKDF2_ITER }, key, 256);
+    return "p2$" + PBKDF2_ITER + "$" + hex(bits);
+  }
+  async function legacyHash(pw, salt) { // ancien format (SHA-256 un tour), conservé pour migrer les données existantes
+    needCrypto();
+    return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + ":" + pw)));
+  }
+  // Comparaison à temps constant
+  const sameStr = (a, b) => { a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; };
+  async function checkPw(pw, u) {
+    if (String(u.pw).startsWith("p2$")) return sameStr(await hash(pw, u.salt), u.pw);
+    if (!sameStr(await legacyHash(pw, u.salt), u.pw)) return false;
+    u.pw = await hash(pw, u.salt); // migration transparente vers PBKDF2
+    return true;
   }
   function detectProvider(email) {
     const d = (email.split("@")[1] || "").toLowerCase();
@@ -58,16 +74,16 @@
       { prenom: "Recrutement", nom: "Lumen", email: "jobs@lumen-telecom.example", role: "entreprise", statut: "actif", org: "Lumen Télécom", last: 3 },
       { prenom: "Direction", nom: "Nzela", email: "contact@nzela-logistique.example", role: "entreprise", statut: "en_attente", org: "Nzela Logistique", last: null },
     ];
-    const users = [];
-    for (const [i, u] of U.entries()) {
+    // Hachages calculés en parallèle (PBKDF2 est volontairement lent)
+    const users = await Promise.all(U.map(async (u, i) => {
       const salt = uid("s");
-      users.push({
+      return {
         id: "u" + (i + 1), prenom: u.prenom, nom: u.nom, email: u.email, tel: u.tel || "", role: u.role, statut: u.statut,
         org: u.org || "", univ: u.univ || "", suId: u.suId || "", salt, pw: await hash(DEMO_PASSWORD, salt),
         mail: u.mail || { provider: detectProvider(u.email), connected: false },
         createdAt: ago(30 - i * 2), lastLogin: u.last === null ? null : ago(u.last, 3), mustChangePw: false,
-      });
-    }
+      };
+    }));
     const m = (from, to, subject, body, d, read = false, via = "gmail") => ({
       id: uid("m"), from, to: [to], subject, body, date: ago(d, 2), read: read ? [to] : [], trash: [], gone: [], via, status: "envoyé",
     });
@@ -134,14 +150,21 @@
     if (f.until > Date.now()) return { ok: false, err: `Trop de tentatives. Réessayez dans ${Math.ceil((f.until - Date.now()) / 1000)} s.` };
     await wait(500);
     const u = byEmail(email);
-    if (!u || (await hash(pw, u.salt)) !== u.pw) {
+    // Verrou par compte, conservé avec le compte (et non plus seulement dans l'onglet) : 5 échecs → 5 min.
+    const lock = u && (u.lock || { n: 0, until: 0 });
+    if (lock && lock.until > Date.now()) return { ok: false, err: `Trop de tentatives. Réessayez dans ${Math.ceil((lock.until - Date.now()) / 1000)} s.` };
+    if (!u || !(await checkPw(pw, u))) {
       f.n++; if (f.n >= 5) { f.until = Date.now() + 30000; f.n = 0; }
       sessionStorage.setItem(FKEY, JSON.stringify(f));
+      if (u) {
+        lock.n++; if (lock.n >= 5) { lock.until = Date.now() + 5 * 60000; lock.n = 0; audit("Compte verrouillé (échecs de connexion)", name(u)); }
+        u.lock = lock; save();
+      }
       return { ok: false, err: "E-mail ou mot de passe incorrect." };
     }
-    sessionStorage.removeItem(FKEY);
+    sessionStorage.removeItem(FKEY); u.lock = { n: 0, until: 0 };
     if (u.statut === "suspendu") return { ok: false, err: "Ce compte est suspendu. Contactez la Coordination STEP-Up." };
-    if (u.statut === "en_attente") return { ok: false, err: "Votre compte est en attente de validation par la Coordination." };
+    if (u.statut === "en_attente") return { ok: false, err: "Votre compte est en attente de validation par le Super administrateur STEP-Up." };
     u.lastLogin = now(); save();
     setSession({ userId: u.id, at: now() }, remember);
     return { ok: true, user: u };
@@ -276,7 +299,8 @@
   }
   async function changePassword(oldPw, newPw) {
     const u = current();
-    if ((await hash(oldPw, u.salt)) !== u.pw) return { ok: false, err: "Mot de passe actuel incorrect." };
+    if (!u) return { ok: false, err: "Session expirée : reconnectez-vous." };
+    if (!(await checkPw(oldPw, u))) return { ok: false, err: "Mot de passe actuel incorrect." };
     const issues = pwIssues(newPw); if (issues.length) return { ok: false, err: "Nouveau mot de passe : " + issues.join(", ") + "." };
     u.pw = await hash(newPw, u.salt); u.mustChangePw = false; save(); audit("Mot de passe modifié", name(u));
     return { ok: true };
@@ -327,14 +351,17 @@
   };
 
   /* ── messagerie ── */
+  // Contrôle d'accès : on ne lit que SA propre boîte (≈ le serveur déduit l'utilisateur de la session, jamais d'un paramètre).
+  const mbox = (u) => { const me = current(); return me && (!u || u.id === me.id) ? me : null; };
+  const mine = (m, me) => m.to.includes(me.email) || m.from === me.email;
   const Msg = {
-    inbox: (u) => db.messages.filter((m) => m.to.includes(u.email) && !m.trash.includes(u.email) && !m.gone.includes(u.email)),
-    sent: (u) => db.messages.filter((m) => m.from === u.email && !m.trash.includes(u.email) && !m.gone.includes(u.email)),
-    trash: (u) => db.messages.filter((m) => (m.to.includes(u.email) || m.from === u.email) && m.trash.includes(u.email) && !m.gone.includes(u.email)),
-    unread: (u) => Msg.inbox(u).filter((m) => !m.read.includes(u.email)).length,
-    get: (id) => db.messages.find((m) => m.id === id),
+    inbox: (u) => { const me = mbox(u); return me ? db.messages.filter((m) => m.to.includes(me.email) && !m.trash.includes(me.email) && !m.gone.includes(me.email)) : []; },
+    sent: (u) => { const me = mbox(u); return me ? db.messages.filter((m) => m.from === me.email && !m.trash.includes(me.email) && !m.gone.includes(me.email)) : []; },
+    trash: (u) => { const me = mbox(u); return me ? db.messages.filter((m) => mine(m, me) && m.trash.includes(me.email) && !m.gone.includes(me.email)) : []; },
+    unread: (u) => { const me = mbox(u); return me ? Msg.inbox(me).filter((m) => !m.read.includes(me.email)).length : 0; },
+    get: (id) => { const me = current(); const m = me && db.messages.find((x) => x.id === id); return m && mine(m, me) && !m.gone.includes(me.email) ? m : undefined; },
     async send({ to, subject, body }) {
-      const u = current();
+      const u = current(); if (!u) return { ok: false, err: "Session expirée : reconnectez-vous." };
       const list = to.map((e) => e.trim().toLowerCase()).filter(Boolean);
       const bad = list.filter((e) => !validEmail(e));
       if (!list.length) return { ok: false, err: "Ajoutez au moins un destinataire." };
@@ -698,7 +725,7 @@
     cvFor(id) {
       const u = current(), a = db.applications.find((x) => x.id === id); if (!a || !u) return null;
       const o = db.offres.find((x) => x.id === a.offer_id);
-      const ok = u.id === a.student_id || canCoord(u) || (u.role === "entreprise" && o.entreprise_id === u.id && a.coord.status === "validee");
+      const ok = !!u && (u.id === a.student_id || canCoord(u) || (u.role === "entreprise" && o.entreprise_id === u.id && a.coord.status === "validee"));
       if (!ok || !db.cvs[a.student_id]) return null;
       return clone(db.cvs[a.student_id]);
     },
@@ -1197,7 +1224,7 @@
     },
     companyDecline(codeId, motif) {
       const u = current(), c = (db.stageCodes || []).find((x) => x.id === codeId);
-      if (!c || u.role !== "entreprise" || !(c.allowed_company_ids || []).includes(u.id)) return { ok: false, err: "Autorisation introuvable." };
+      if (!c || !u || u.role !== "entreprise" || !(c.allowed_company_ids || []).includes(u.id)) return { ok: false, err: "Autorisation introuvable." };
       if (c.status !== "active") return { ok: false, err: "Ce code n’est plus actif." };
       if (!String(motif || "").trim()) return { ok: false, err: "Indiquez un motif pour l’étudiant." };
       c.company_responses = Object.assign({}, c.company_responses, { [u.id]: "declinee" }); c.company_motifs = Object.assign({}, c.company_motifs, { [u.id]: motif.trim() });
@@ -1207,7 +1234,7 @@
     },
     companyValidate(codeId, d) {
       const u = current(), c = (db.stageCodes || []).find((x) => x.id === codeId);
-      if (!c || u.role !== "entreprise" || !(c.allowed_company_ids || []).includes(u.id)) return { ok: false, err: "Autorisation introuvable." };
+      if (!c || !u || u.role !== "entreprise" || !(c.allowed_company_ids || []).includes(u.id)) return { ok: false, err: "Autorisation introuvable." };
       if (c.status !== "active") return { ok: false, err: c.status === "validated_and_locked" ? "Code déjà verrouillé : le stage a été validé par une entreprise." : "Ce code n’est plus actif." };
       if (!d.debut || !d.fin || d.fin <= d.debut) return { ok: false, err: "Indiquez les dates de début et de fin du stage." };
       if (!String(d.maitre || "").trim()) return { ok: false, err: "Indiquez le maître de stage." };
@@ -1232,7 +1259,7 @@
     /* lettre consultable par l'étudiant, son établissement, la Coordination STEP-Up et les entreprises qui ont reçu le code */
     letterFor(id) {
       const u = current(), c = (db.stageCodes || []).find((x) => x.id === id); if (!c || !u) return null;
-      const ok = u.id === c.student_id || canCoord(u) || (isUni(u) && u.university_id === c.university_id) || (u.role === "entreprise" && (c.uses.some((x) => x.entreprise_id === u.id) || (c.allowed_company_ids || []).includes(u.id)));
+      const ok = !!u && (u.id === c.student_id || canCoord(u) || (isUni(u) && u.university_id === c.university_id) || (u.role === "entreprise" && (c.uses.some((x) => x.entreprise_id === u.id) || (c.allowed_company_ids || []).includes(u.id))));
       return ok ? Stage.view(c) : null;
     },
   };
@@ -1287,7 +1314,7 @@
     saveCotation(id, d) {
       relockExpired();
       const u = current(), it = (db.internships || []).find((x) => x.id === id);
-      if (!it || u.role !== "entreprise" || it.entreprise_id !== u.id) return { ok: false, err: "Stage introuvable." };
+      if (!it || !u || u.role !== "entreprise" || it.entreprise_id !== u.id) return { ok: false, err: "Stage introuvable." };
       const c = it.cotation;
       if (c.status === "transmitted_locked") return { ok: false, err: "Cotation transmise et verrouillée : demandez une rectification." };
       const sc = {}; for (const k of CRIT) { const v = d.scores[k.id]; if (v === "" || v == null || isNaN(+v)) return { ok: false, err: `${k.label} : note manquante.` }; if (+v < 0 || +v > k.max) return { ok: false, err: `${k.label} : note entre 0 et ${k.max}.` }; sc[k.id] = Math.round(+v * 2) / 2; }
@@ -1328,7 +1355,7 @@
     },
     requestRectification(id, d) {
       const u = current(), it = (db.internships || []).find((x) => x.id === id);
-      if (!it || u.role !== "entreprise" || it.entreprise_id !== u.id) return { ok: false, err: "Stage introuvable." };
+      if (!it || !u || u.role !== "entreprise" || it.entreprise_id !== u.id) return { ok: false, err: "Stage introuvable." };
       if (it.cotation.status !== "transmitted_locked") return { ok: false, err: "Seule une cotation transmise et verrouillée peut faire l’objet d’une rectification." };
       if ((db.rectifications || []).some((r) => r.internship_id === id && ["en_attente", "approuvee"].includes(r.status))) return { ok: false, err: "Une demande est déjà en cours pour cette cotation." };
       if (!RECT_MOTIFS[d.motif]) return { ok: false, err: "Choisissez un motif." };
@@ -1409,13 +1436,13 @@
     },
     send(threadId, body) {
       const u = current(), t = (db.threads || []).find((x) => x.id === threadId);
-      if (!t || !((isUni(u) && t.university_id === u.university_id) || (u.role === "entreprise" && t.entreprise_id === u.id))) return { ok: false, err: "Fil introuvable." };
+      if (!t || !u || !((isUni(u) && t.university_id === u.university_id) || (u.role === "entreprise" && t.entreprise_id === u.id))) return { ok: false, err: "Fil introuvable." };
       if (!String(body || "").trim()) return { ok: false, err: "Message vide." };
       const m = { id: uid("tm"), from: u.id, from_name: name(u), role: u.role, at: now(), body: body.trim() }; t.messages.push(m); t.read[u.id] = m.at;
       const it = t.internship_id && db.internships.find((x) => x.id === t.internship_id);
       const subject = `${t.type === "groupe" ? "Groupe de stagiaires" : "Stage de " + name(user(it.student_id))} · message de ${name(u)}`;
       const to = isUni(u) ? [user(t.entreprise_id)] : db.users.filter((x) => isUni(x) && x.university_id === t.university_id);
-      to.forEach((x) => x && sysMessage(x.email, subject, `${body.trim()}\n\n— Répondez depuis votre espace STEP-Up > Messagerie stages.`));
+      to.forEach((x) => x && sysMessage(x.email, subject, `${body.trim()}\n\n— Répondez depuis votre espace STEP-Up > ${isUni(x) ? "Messagerie maîtres de stage" : "Messagerie établissements"}.`));
       save(); return { ok: true };
     },
     markRead(threadId) { const u = current(), t = (db.threads || []).find((x) => x.id === threadId); if (t && u) { t.read[u.id] = now(); save(); } },

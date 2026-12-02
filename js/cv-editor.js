@@ -32,6 +32,7 @@
 
     v.className = "view flush";
     v.innerHTML = `<div class="cvx">
+      <h1 class="sr-only">Mon CV en ligne</h1>
       <div class="cvx-bar">
         <div class="grp"><span class="lbl">Modèle</span><div class="seg" id="tpl" role="group" aria-label="Modèle de CV">${Object.entries(C.TEMPLATES).map(([k, l]) => `<button type="button" data-tpl="${k}">${l}</button>`).join("")}</div></div>
         <div class="grp"><span class="lbl">Couleur</span><div class="sw" id="sw">${C.COLORS.map((c) => `<button type="button" data-color="${c}" style="background:${c}" aria-label="Couleur ${c}"></button>`).join("")}<label title="Couleur personnalisée"><input type="color" id="colorIn" aria-label="Couleur personnalisée"></label></div></div>
