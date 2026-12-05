@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Button, Empty, Kpi, Seg } from "../components/ui.jsx";
-import { confirmBox, toast } from "../lib/legacy.js";
+import { confirmBox, toast } from "../components/feedback.jsx";
 
 const ROLE = { etudiant: "Étudiant", entreprise: "Entreprise", universite: "Université", coordination: "Coordination", superadmin: "Super admin" };
 const ST = { actif: "Actif", en_attente: "En attente", suspendu: "Suspendu" };

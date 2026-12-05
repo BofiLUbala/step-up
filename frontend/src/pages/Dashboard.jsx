@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Kpi, Seg } from "../components/ui.jsx";
+import Dash3D from "../components/Dash3D.jsx";
 import { DAY, ts, useLocalPref, useSUData } from "../lib/hooks.js";
-import Legacy from "./Legacy.jsx";
 
 const inWin = (dates, days, off = 0) => { const hi = Date.now() - off * days * DAY, lo = hi - days * DAY; return dates.filter((d) => { const x = ts(d); return x > lo && x <= hi; }).length; };
 function delta(cur, prev) { if (!prev) return cur ? ["up", "+" + cur] : ["flat", "="]; const p = Math.round(((cur - prev) / prev) * 100); return [p > 0 ? "up" : p < 0 ? "down" : "flat", (p > 0 ? "+" : "") + p + " %"]; }
@@ -31,15 +31,9 @@ function Funnel({ apps }) {
   return <div className="funnel">{rows.map(([l, v]) => <div className="row" key={l}><span>{l}</span><div className="bar"><i style={{ width: `${(v / top) * 100}%` }} /></div><b>{v}</b></div>)}</div>;
 }
 function Three({ apps }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!window.SUDash3D || !ref.current) return;
-    const cols = []; for (let i = 5; i >= 0; i--) { const hi = Date.now() - i * 7 * DAY, lo = hi - 7 * DAY, w = apps.filter((a) => { const x = ts(a.submitted_at); return x > lo && x <= hi; });
-      cols.push([w.length, w.filter((a) => a.coord.status === "validee").length, w.filter((a) => a.ent && ["entretien", "retenue"].includes(a.ent.status)).length, w.filter((a) => a.ent && a.ent.status === "retenue").length]); }
-    window.SUDash3D.mount(ref.current, { columns: cols, stages: ["Déposées", "Transmises", "Entretiens", "Retenues"] });
-    return () => window.SUDash3D.unmount();
-  }, [apps.length]);
-  return <div className="ind-3d" ref={ref} />;
+  const cols = []; for (let i = 5; i >= 0; i--) { const hi = Date.now() - i * 7 * DAY, lo = hi - 7 * DAY, w = apps.filter((a) => { const x = ts(a.submitted_at); return x > lo && x <= hi; });
+    cols.push([w.length, w.filter((a) => a.coord.status === "validee").length, w.filter((a) => a.ent && ["entretien", "retenue"].includes(a.ent.status)).length, w.filter((a) => a.ent && a.ent.status === "retenue").length]); }
+  return <Dash3D columns={cols} stages={["Déposées", "Transmises", "Entretiens", "Retenues"]} />;
 }
 
 /** À faire + derniers messages : deux listes courtes, chaque ligne mène à l'écran concerné. */
@@ -117,7 +111,7 @@ export default function Dashboard({ extra }) {
         )}
       </section>
       {me.role !== "superadmin" && <Next SU={SU} me={me} />}
-      {extra && <Legacy render={extra} />}
+      {extra}
     </div>
   );
 }

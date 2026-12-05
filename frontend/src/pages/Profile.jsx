@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Button, Field, PasswordPair, PhoneInput, pwValid } from "../components/ui.jsx";
-import { toast } from "../lib/legacy.js";
+import { toast } from "../components/feedback.jsx";
 import { useSUData } from "../lib/hooks.js";
+import { CompanyAvailability } from "./Stages.jsx";
 
 export default function Profile() {
   const SU = useSUData(), me = SU.current();
@@ -43,6 +44,7 @@ export default function Profile() {
           </div>
         </section>
       </div>
+      {me.role === "entreprise" && <CompanyAvailability />}
       <section className="card sect"><div className="card-h"><h2>Envoi des e-mails</h2></div>
         <div className="mail-opts">
           <div className={`mail-opt${gmail ? " on" : ""}`}><b>Gmail</b><span>{gmail ? "Connecté" : "Envoyer depuis votre boîte Gmail"}</span>

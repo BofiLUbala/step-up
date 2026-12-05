@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tests E2E · STEP-Up</title>
+<style>
+  :root{--ok:#0f7b4f;--err:#c0273b;--ink:#061b31;--mute:#64748d;--line:#e3e8ee}
+  body{margin:0;font:14px/1.45 system-ui,sans-serif;color:var(--ink);background:#f6f9fc;display:grid;grid-template-columns:minmax(320px,440px) 1fr;height:100vh}
+  aside{overflow:auto;padding:18px;border-right:1px solid var(--line);background:#fff}
+  h1{font-size:18px;font-weight:500;margin:0 0 4px}p{margin:0 0 12px;color:var(--mute)}
+  button{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid #533afd;background:#533afd;color:#fff;cursor:pointer}button:disabled{opacity:.5}
+  #sum{margin:12px 0;font-weight:500}#sum.ok{color:var(--ok)}#sum.ko{color:var(--err)}
+  ol{padding-left:20px;margin:0}li{margin:4px 0}li.ok::marker{color:var(--ok)}li.ko{color:var(--err)}li small{display:block;color:var(--mute)}
+  iframe{width:100%;height:100%;border:0;background:#fff}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Tests de bout en bout</h1>
+  <p>Pilote l’application (iframe, même origine) par de vrais clics et saisies. Les données locales (localStorage) sont restaurées à la fin.</p>
+  <button type="button" id="run">Lancer les tests</button>
+  <div id="sum" role="status"></div>
+  <ol id="out"></ol>
+</aside>
+<iframe id="app" title="Application testée" src="/app.html#/connexion"></iframe>
+<script type="module" src="./run.js"></script>
+</body>
+</html>

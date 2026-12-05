@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Button, Empty, Field, Icon, Seg } from "../components/ui.jsx";
-import { fmt, toast } from "../lib/legacy.js";
+import { toast } from "../components/feedback.jsx";
+import { fmt } from "../lib/format.js";
 import { useSUData } from "../lib/hooks.js";
 
 export function Compose({ init, onClose }) {

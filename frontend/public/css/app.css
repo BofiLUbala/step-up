@@ -59,8 +59,6 @@ textarea.input{height:auto;min-height:140px;padding:12px 14px;resize:vertical;li
 .check input:checked{background:var(--indigo);border-color:var(--indigo)}
 .check input:checked::after{content:"";width:8px;height:4px;border:1.5px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.meter4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:4px}
-.meter4 i{height:3px;border-radius:2px;background:var(--frost);transition:background .3s}
 .alert{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--r);font-size:14px;line-height:1.45;animation:pop .4s var(--ease)}
 .alert.err{background:var(--errbg);color:var(--err)}
 .alert.ok{background:var(--okbg);color:var(--ok)}

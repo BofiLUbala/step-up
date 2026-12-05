@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Button, Empty, Seg } from "../components/ui.jsx";
-import { confirmBox, fmt, toast } from "../lib/legacy.js";
+import { confirmBox, toast } from "../components/feedback.jsx";
+import { fmt } from "../lib/format.js";
 import { useSUData } from "../lib/hooks.js";
 
 const refresh = () => window.dispatchEvent(new Event("su:refresh"));

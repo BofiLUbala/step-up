@@ -1,0 +1,213 @@
+/* Tests E2E de STEP-Up : pilotent app.html (iframe, même origine) comme un utilisateur.
+   Lancement : serveur Vite démarré, ouvrir http://localhost:5173/e2e/index.html puis « Lancer les tests »
+   (ou /e2e/index.html?run=1 pour démarrer automatiquement). Le titre de l'onglet donne le résultat.
+   Les données locales sont sauvegardées avant et restaurées après (localStorage + sessionStorage). */
+const frame = document.getElementById("app"), out = document.getElementById("out"), sum = document.getElementById("sum"), btn = document.getElementById("run");
+const W = () => frame.contentWindow, D = () => frame.contentWindow.document, SU = () => frame.contentWindow.SU;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let errors = [];
+
+/* ── outils ── */
+async function waitFor(fn, what, ms = 6000) {
+  const t0 = Date.now();
+  for (;;) { let v; try { v = fn(); } catch (_) { v = null; } if (v) return v; if (Date.now() - t0 > ms) throw new Error("Délai dépassé : " + what); await sleep(50); }
+}
+const $ = (sel, root) => (root || D()).querySelector(sel);
+const $$ = (sel, root) => [...(root || D()).querySelectorAll(sel)];
+const byText = (sel, text, root) => $$(sel, root).find((e) => e.textContent.trim() === text || e.textContent.includes(text));
+function fill(el, value) {
+  const proto = el.tagName === "TEXTAREA" ? W().HTMLTextAreaElement.prototype : el.tagName === "SELECT" ? W().HTMLSelectElement.prototype : W().HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value);
+  el.dispatchEvent(new (W().Event)(el.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+}
+const click = (el) => { el.scrollIntoView({ block: "center" }); el.click(); };
+async function go(hash) { W().location.hash = hash; await sleep(80); await waitFor(() => $("main h1, main .view, .auth-form"), "rendu de " + hash); }
+function hookConsole() {
+  const w = W(); if (w.__e2eHooked) return; w.__e2eHooked = true;
+  const oe = w.console.error.bind(w.console);
+  w.console.error = (...a) => { errors.push(a.map(String).join(" ").slice(0, 200)); oe(...a); };
+  w.addEventListener("error", (e) => errors.push("window: " + e.message));
+  w.addEventListener("unhandledrejection", (e) => errors.push("promise: " + ((e.reason && e.reason.message) || e.reason)));
+}
+async function reloadFrame(hash = "#/connexion") {
+  // paramètre unique : sinon, à URL identique (hors ancre), l'iframe ne se recharge pas et « load » ne part jamais
+  await new Promise((res) => { frame.onload = res; frame.src = `/app.html?e2e=${Date.now()}${hash}`; });
+  await waitFor(() => W().SU && $("#root").children.length, "démarrage de l’application", 15000); hookConsole();
+}
+async function logout() {
+  const b = $('button[aria-label="Se déconnecter"]');
+  if (b) { click(b); await waitFor(() => W().location.hash.startsWith("#/connexion"), "retour à la connexion"); }
+}
+/** Connexion par le formulaire, via le bouton « Comptes de démonstration » n° i. */
+async function login(i) {
+  await logout(); await go("#/connexion");
+  const det = await waitFor(() => $("details.demo"), "comptes de démonstration"); det.open = true;
+  click($$(".demo-list .chip")[i]);
+  await waitFor(() => $("#lEmail").value === SU().DEMO_ACCOUNTS[i], "e-mail prérempli");
+  click(byText("button", "Se connecter"));
+  try { await waitFor(() => !W().location.hash.startsWith("#/connexion") && SU().current(), "connexion du compte " + i, 15000); }
+  catch (e) { const al = $(".auth-form .alert.err"); throw new Error(e.message + (al ? " (" + al.textContent + ")" : ` (hash ${W().location.hash}, session ${!!SU().current()})`)); }
+  await waitFor(() => $("main h1"), "page d’accueil");
+  return SU().current();
+}
+const toastSeen = (txt) => waitFor(() => $$(".toasts .toast").some((t) => t.textContent.includes(txt)), "notification « " + txt + " »");
+
+/* ── scénarios ── */
+const TESTS = [];
+const test = (name, fn) => TESTS.push({ name, fn });
+const STAMP = "E2E " + new Date().toISOString().slice(11, 19);
+
+test("Connexion refusée avec un mauvais mot de passe", async () => {
+  await logout(); await go("#/connexion");
+  fill($("#lEmail"), SU().DEMO_ACCOUNTS[2]); fill($("#lPw"), "mauvais-mot-de-passe-1");
+  click(byText("button", "Se connecter"));
+  await waitFor(() => $(".auth-form .alert.err"), "message d’erreur");
+  if (SU().current()) throw new Error("connecté malgré un mauvais mot de passe");
+});
+
+test("Chaque rôle de démonstration parcourt tous ses écrans sans erreur", async () => {
+  const report = [];
+  for (let i = 0; i < SU().DEMO_ACCOUNTS.length; i++) {
+    const me = await login(i), e0 = errors.length;
+    const links = [...new Set($$("nav a[href^='#/']").map((a) => a.getAttribute("href")))];
+    for (const h of links) {
+      await go(h); await sleep(150);
+      const al = $("main .alert.err");
+      if (al) throw new Error(`${me.role} ${h} : ${al.textContent.slice(0, 80)}`);
+    }
+    if (errors.length > e0) throw new Error(`${me.role} : ${errors.slice(e0).join(" | ")}`);
+    report.push(`${me.role} ${links.length}`);
+  }
+  return report.join(", ");
+});
+
+test("Accès refusé : un étudiant est renvoyé hors de l’administration", async () => {
+  await login(2); await go("#/admin/utilisateurs");
+  await waitFor(() => W().location.hash === "#/tableau", "redirection vers l’accueil étudiant");
+});
+
+let OFFER = null;
+test("Parcours candidature : l’étudiant postule, la Coordination transmet, l’entreprise traite", async () => {
+  // préparation : une offre dédiée, publiée par l'entreprise de démonstration
+  const ent = await login(3), lvl = SU().Ref.levels()[0];
+  const r = SU().Jobs.saveOffer({ id: null, titre: `${STAMP} Analyste`, contrat: "CDD", desc: "Offre créée par les tests de bout en bout pour vérifier le parcours de candidature complet.", profil: "", niveau_min: lvl && lvl.id, filieres: ["Informatique"], pays: "CD", ville: "Kinshasa", limite: new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10), salaire: "" }, true);
+  if (!r.ok) throw new Error("préparation de l’offre : " + r.err);
+  OFFER = SU().Jobs.myOffers().find((o) => o.titre === `${STAMP} Analyste`);
+  // 1. l'étudiant postule
+  await login(5); await go("#/emplois");
+  const card = await waitFor(() => $$(".ofr").find((a) => a.querySelector("h3").textContent === OFFER.titre), "offre visible par l’étudiant");
+  click(byText("button", "Postuler", card));
+  const modal = await waitFor(() => $(".modal #aL") && $(".modal"), "fenêtre de candidature");
+  fill($("#aL"), "Je souhaite rejoindre votre équipe : mes études et mes stages m’ont préparé à l’analyse de données et au travail en équipe.");
+  click($('label.check input[type="checkbox"]', modal));
+  click(byText(".modal button", "Envoyer ma candidature"));
+  await toastSeen("Candidature envoyée");
+  const app = await waitFor(() => SU().Jobs.mine().find((a) => a.offer_id === OFFER.id), "candidature enregistrée");
+  // 2. la Coordination vérifie et transmet
+  await login(1); await go("#/coord/candidatures");
+  click(await waitFor(() => $$(".tbl tbody tr").find((tr) => tr.textContent.includes(app.ref)), "candidature dans la liste de la Coordination"));
+  await waitFor(() => $(".drawer .chk"), "tiroir d’examen");
+  $$('.drawer .chk input[type="checkbox"]').filter((c) => !c.checked).forEach((c) => click(c));
+  click(await waitFor(() => $('.drawer input[name="dec"][value="validee"]'), "décision"));
+  click(await waitFor(() => byText(".drawer footer button", "Valider et transmettre"), "bouton Valider"));
+  await toastSeen("Transmise");
+  // 3. l'entreprise reçoit et passe en examen
+  await login(3); await go("#/candidatures");
+  click(await waitFor(() => $$(".kcard").find((c) => c.textContent.includes(OFFER.titre)), "carte dans le kanban de l’entreprise"));
+  click(await waitFor(() => byText(".drawer .stseg button", SU().Jobs.ENT_ST.examen), "statut Examen"));
+  await waitFor(() => SU().Jobs.forEntreprise().find((a) => a.id === app.id).ent.status === "examen", "statut enregistré");
+  return app.ref;
+});
+
+test("Messagerie : un message envoyé arrive dans la boîte du destinataire", async () => {
+  const subj = `${STAMP} question`;
+  await login(5); await go("#/messages");
+  click(byText("main button", "Écrire"));
+  await waitFor(() => $("#cTo"), "fenêtre Nouveau message");
+  fill($("#cTo"), SU().DEMO_ACCOUNTS[1]); fill($("#cSub"), subj); fill($("#cBody"), "Bonjour, ceci est un message de test.");
+  click(byText(".modal button", "Envoyer"));
+  await toastSeen("Message envoyé");
+  await login(1); await go("#/messages");
+  click(await waitFor(() => $$(".msg-row").find((r) => r.textContent.includes(subj)), "message reçu"));
+  await waitFor(() => $(".msg-body") && $(".msg-body").textContent.includes("message de test"), "lecture du message");
+});
+
+test("Actualités : publication par la Coordination, lecture par un étudiant, suppression", async () => {
+  const title = `${STAMP} annonce`;
+  await login(1); await go("#/actualites");
+  click(byText("main button", "Publier une actualité"));
+  await waitFor(() => $(".drawer #eT"), "éditeur d’actualité");
+  click($('.drawer input[name="nwC"]'));
+  fill($("#eT"), title); fill($("#eB"), "Texte de l’annonce publiée par les tests de bout en bout.");
+  click(byText(".drawer footer button", "Publier"));
+  await waitFor(() => $("article.nw-a h1") && $("article.nw-a h1").textContent === title, "article publié");
+  await login(2); await go("#/actualites");
+  await waitFor(() => $$(".nw-card h3").some((h) => h.textContent === title), "actualité visible par l’étudiant");
+  await login(1); await go("#/actualites");
+  const id = SU().News.list().find((n) => n.title === title).id;
+  await go("#/actualites?id=" + id);
+  click(await waitFor(() => byText(".nw-acts button", "Supprimer"), "bouton Supprimer"));
+  click(await waitFor(() => byText(".modal button", "Supprimer"), "confirmation"));
+  await toastSeen("Actualité supprimée");
+  if (SU().News.list().some((n) => n.title === title)) throw new Error("actualité toujours présente");
+});
+
+test("CV : la saisie met à jour l’aperçu et s’enregistre automatiquement", async () => {
+  await login(5); await go("#/cv");
+  const input = await waitFor(() => $("#fpersonal_title"), "champ Titre professionnel");
+  const title = `${STAMP} Data analyst`;
+  fill(input, title);
+  await waitFor(() => $(".cvx-pv .cv-title") && $(".cvx-pv .cv-title").textContent === title, "aperçu mis à jour");
+  await waitFor(() => SU().CV.mine().personal.title === title, "enregistrement automatique", 4000);
+});
+
+test("Téléphone : un numéro local est converti au format international", async () => {
+  await login(2); await go("#/profil");
+  const tel = await waitFor(() => $("#pTel"), "champ téléphone");
+  fill(tel, "0812345678");
+  await waitFor(() => $("#pTel").value === "812 345 678" && $(".tel-cc-v").textContent.includes("+243"), "mise en forme +243");
+});
+
+test("Confirmation et menu : Annuler ne supprime rien", async () => {
+  await login(1); await go("#/actualites");
+  const n0 = SU().News.list().length;
+  click(await waitFor(() => $(".nw-card .mg button"), "menu d’une actualité"));
+  click(await waitFor(() => byText(".menu button", "Supprimer"), "entrée Supprimer"));
+  click(await waitFor(() => byText(".modal button", "Annuler"), "bouton Annuler"));
+  await waitFor(() => !$(".modal"), "fermeture de la confirmation");
+  if (SU().News.list().length !== n0) throw new Error("une actualité a été supprimée");
+});
+
+/* ── exécution ── */
+async function run() {
+  btn.disabled = true; out.innerHTML = ""; sum.className = ""; sum.textContent = "En cours…"; document.title = "E2E en cours…";
+  const snap = { local: { ...localStorage }, session: { ...sessionStorage } };
+  let ok = 0;
+  try {
+    await reloadFrame();
+    const only = new URLSearchParams(location.search).get("only"); // ?only=CV : ne lance que les scénarios dont le nom contient ce texte
+    for (const t of TESTS.filter((x) => !only || x.name.toLowerCase().includes(only.toLowerCase()))) {
+      const li = document.createElement("li"); li.textContent = t.name; out.appendChild(li);
+      const e0 = errors.length, t0 = performance.now();
+      try {
+        const info = await t.fn();
+        if (errors.length > e0) throw new Error("erreur console : " + errors.slice(e0).join(" | "));
+        li.className = "ok"; ok++;
+        li.insertAdjacentHTML("beforeend", `<small>OK · ${Math.round(performance.now() - t0)} ms${info ? " · " + String(info).replace(/</g, "&lt;") : ""}</small>`);
+      } catch (e) {
+        li.className = "ko"; li.insertAdjacentHTML("beforeend", `<small>${String(e.message || e).replace(/</g, "&lt;")}</small>`);
+      }
+    }
+  } finally {
+    localStorage.clear(); Object.entries(snap.local).forEach(([k, v]) => localStorage.setItem(k, v));
+    sessionStorage.clear(); Object.entries(snap.session).forEach(([k, v]) => sessionStorage.setItem(k, v));
+    await reloadFrame("#/");
+    const n = out.children.length; sum.className = ok === n ? "ok" : "ko";
+    sum.textContent = `${ok} / ${n} tests réussis · données locales restaurées`;
+    document.title = `E2E ${ok === n ? "OK" : "ÉCHEC"} ${ok}/${n}`;
+    window.__e2e = { ok, total: n, results: [...out.children].map((li) => `${li.className.toUpperCase()} ${li.firstChild.textContent} — ${li.querySelector("small") ? li.querySelector("small").textContent : ""}`) };
+    btn.disabled = false;
+  }
+}
+btn.onclick = run;
+if (new URLSearchParams(location.search).get("run")) frame.addEventListener("load", () => run(), { once: true });

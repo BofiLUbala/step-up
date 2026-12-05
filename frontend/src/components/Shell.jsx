@@ -40,11 +40,11 @@ export default function Shell() {
   const nav = useNavigate(), loc = useLocation();
   const [mode, setMode] = useLocalPref("stepup.mode2", "normal");
   const [panel, setPanel] = useLocalPref("stepup.rp2", true);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), [drawer, setDrawer] = useState(false); // drawer : panneau en tiroir (écrans ≤ 1280 px)
   const [lang, setLang] = useState(window.SUi18n ? window.SUi18n.lang : "fr");
 
   useEffect(() => { if (mode === "reading") document.documentElement.setAttribute("data-mode", "reading"); else document.documentElement.removeAttribute("data-mode"); }, [mode]);
-  useEffect(() => { setOpen(false); document.title = titleFor(loc.pathname, me) + " · STEP-Up"; }, [loc.pathname]);
+  useEffect(() => { setOpen(false); setDrawer(false); document.title = titleFor(loc.pathname, me) + " · STEP-Up"; }, [loc.pathname]);
   // Signal d'activité (en ligne / durée) ; session révoquée ou compte suspendu → connexion
   useEffect(() => {
     const beat = () => { if (!SU.current()) { nav("/connexion", { replace: true }); return; } SU.Security.touch(); };
@@ -56,7 +56,7 @@ export default function Shell() {
   const items = NAV[me.role] || [];
   const logout = () => { SU.logout(); nav("/connexion", { replace: true }); };
   return (
-    <div className={`shell ${panel ? "with-rp" : ""} ${open ? "nav-open" : ""}`}>
+    <div className={`shell ${panel ? "with-rp" : ""} ${drawer ? "rp-open" : ""} ${open ? "nav-open" : ""}`}>
       <aside className="sb" id="sb">
         <a href="index.html" className="brand" aria-label="STEP-Up, retour au site">
           <svg viewBox="0 0 120 120" width="26" height="26" aria-hidden="true"><rect x="8" y="82" width="22" height="30" rx="3" fill="#E8EEF6"/><rect x="36" y="62" width="22" height="50" rx="3" fill="#E8EEF6"/><rect x="64" y="42" width="22" height="70" rx="3" fill="#1F7AE0"/><rect x="92" y="34" width="22" height="78" rx="3" fill="#F7C918"/></svg>
@@ -79,15 +79,15 @@ export default function Shell() {
           <div className="ind-tools">
             <button type="button" className="tbtn" onClick={() => { window.SUi18n.toggle(); setLang(window.SUi18n.lang); }} aria-label="Changer de langue">{lang === "en" ? "EN" : "FR"}</button>
             <button type="button" className="tbtn" aria-pressed={mode === "reading"} onClick={() => setMode(mode === "reading" ? "normal" : "reading")} aria-label="Mode lecture" title="Mode lecture"><Icon name="book" /></button>
-            <button type="button" className="tbtn" aria-pressed={panel} onClick={() => setPanel(!panel)} aria-label="Panneau de contrôle" title="Panneau de contrôle"><Icon name="panel" /></button>
+            <button type="button" className="tbtn" aria-pressed={panel || drawer} onClick={() => (matchMedia("(max-width: 1280px)").matches ? setDrawer((d) => !d) : setPanel(!panel))} aria-label="Panneau de contrôle" title="Panneau de contrôle"><Icon name="panel" /></button>
           </div>
           <a className="icon-btn" href="#/messages" aria-label="Messagerie"><Icon name="mail" /></a>
           <button type="button" className="icon-btn" onClick={logout} aria-label="Se déconnecter" title="Se déconnecter"><Icon name="logout" /></button>
         </header>
         <main className="view-host"><Outlet /></main>
       </div>
-      {panel && mode !== "reading" && <RightPanel SU={SU} me={me} onClose={() => setPanel(false)} />}
-      {open && <div className="scrim show" onClick={() => setOpen(false)} />}
+      {(panel || drawer) && mode !== "reading" && <RightPanel SU={SU} me={me} onClose={() => (drawer ? setDrawer(false) : setPanel(false))} />}
+      {(open || drawer) && <div className="scrim show" onClick={() => { setOpen(false); setDrawer(false); }} />}
     </div>
   );
 }

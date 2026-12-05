@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ICONS } from "../lib/legacy.js";
+import { ICONS } from "../lib/icons.js";
+import { DIAL, LEN, TOP, detect, flag, group } from "../lib/phone.js";
 
 export const Icon = ({ name, className = "ico" }) => (
   <svg className={className} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[name] || "" }} />
@@ -57,37 +58,35 @@ export function PasswordPair({ value, confirm, onChange, onConfirm, showRules = 
 }
 export const pwValid = (v) => RULES.every(([, f]) => f(v));
 
-/** Téléphone : indicatif pays (auto-sélection) + numéro mis en forme. S'appuie sur window.SUPhone (js/phone.js). */
-export function PhoneInput({ id = "tel", value, onChange, country = "CD", label = "Téléphone", optional }) {
-  const P = window.SUPhone, dial = P.dial;
+/** Téléphone : indicatif pays (auto-sélection, « +33… » collé détecté) + numéro mis en forme et contrôlé.
+    La valeur émise reste un numéro international complet (« +243 812 345 678 »). */
+export function PhoneInput({ id = "tel", value, onChange, country, label = "Téléphone", optional, required, hint }) {
+  const ctry = country || ((window.SU && window.SU.current && window.SU.current()) || {}).pays || "CD";
   const isos = useMemo(() => {
-    const top = ["CD", "CG", "AO", "BE", "FR", "CM", "RW", "BI", "UG", "ZA", "US"];
     const name = (iso) => (window.SUData.countries.find((c) => c.iso === iso) || { name: iso }).name;
-    return [...top, ...Object.keys(dial).filter((k) => !top.includes(k)).sort((a, b) => name(a).localeCompare(name(b), "fr"))].map((iso) => [iso, name(iso)]);
-  }, [dial]);
-  const det = P.detect(value || "");
-  const [cc, setCc] = useState(det ? det.iso : dial[country] ? country : "CD");
-  useEffect(() => { if (!value && dial[country]) setCc(country); }, [country]); // suit le pays du formulaire tant que rien n'est saisi
+    return [...TOP, ...Object.keys(DIAL).filter((k) => !TOP.includes(k)).sort((a, b) => name(a).localeCompare(name(b), "fr"))].map((iso) => [iso, name(iso)]);
+  }, []);
+  const det = detect(value || "");
+  const [cc, setCc] = useState(det ? det.iso : DIAL[ctry] ? ctry : "CD");
+  useEffect(() => { if (!value && DIAL[ctry]) setCc(ctry); }, [ctry]); // suit le pays du formulaire tant que rien n'est saisi
   const national = det ? det.rest : String(value || "").replace(/\D/g, "");
-  const LEN = { CD: 9, CG: 9, AO: 9, CM: 9, RW: 9, UG: 9, ZA: 9, FR: 9, US: 10 };
   const exp = LEN[cc];
-  const err = national && exp && national.length !== exp ? `${exp} chiffres attendus après +${dial[cc]}` : "";
+  const err = national && exp && !exp.includes(national.length) ? `${exp.join(" ou ")} chiffres attendus après +${DIAL[cc]}` : "";
   function emit(raw, iso = cc) {
-    let d = String(raw).trim();
-    const found = d.startsWith("+") ? P.detect(d) : null;
+    const d = String(raw).trim(), found = d.startsWith("+") ? detect(d) : null;
     let n; if (found) { iso = found.iso; setCc(iso); n = found.rest; } else n = d.replace(/\D/g, "").replace(/^00/, "");
     n = n.replace(/^0+/, "");
-    onChange(n ? `+${dial[iso]} ${n.replace(/(\d{3})(?=\d)/g, "$1 ")}` : "");
+    onChange(n ? `+${DIAL[iso]} ${group(iso, n)}` : "");
   }
   return (
-    <Field label={label} id={id} error={err} optional={optional}>
+    <Field label={required ? <>{label} <span className="cb-req">*</span></> : label} id={id} error={err} optional={optional} hint={hint}>
       <div className={`tel-wrap${err ? " bad" : ""}`}>
-        <span className="tel-cc-box"><span className="tel-cc-v" aria-hidden="true">{cc} +{dial[cc]}</span>
+        <span className="tel-cc-box"><span className="tel-cc-v" aria-hidden="true">{flag(cc)} +{DIAL[cc]}</span>
           <select className="tel-cc" aria-label="Indicatif du pays" value={cc} onChange={(e) => { setCc(e.target.value); emit(national, e.target.value); }}>
-            {isos.map(([iso, n]) => <option key={iso} value={iso}>+{dial[iso]} · {n}</option>)}
+            {isos.map(([iso, n]) => <option key={iso} value={iso}>+{DIAL[iso]} · {n}</option>)}
           </select>
         </span>
-        <input className="input" id={id} type="tel" inputMode="tel" autoComplete="tel" placeholder="812 345 678" value={det ? national.replace(/(\d{3})(?=\d)/g, "$1 ") : value || ""} onChange={(e) => emit(e.target.value)} aria-invalid={!!err} />
+        <input className="input" id={id} type="tel" inputMode="tel" autoComplete="tel" placeholder="812 345 678" value={det ? group(det.iso, national) : value || ""} onChange={(e) => emit(e.target.value)} aria-invalid={!!err} />
       </div>
     </Field>
   );
@@ -112,3 +111,7 @@ export function Seg({ options, value, onChange, label }) {
 }
 
 export const Empty = ({ children }) => <p className="sec-empty">{children}</p>;
+
+const initials = (u) => (u ? (u.role === "entreprise" && u.org ? u.org.split(/\s+/).slice(0, 2).map((w) => w[0]).join("") : (u.prenom?.[0] || "") + (u.nom?.[0] || "")).toUpperCase() : "?");
+/** Pastille d'initiales colorée selon le rôle (css .av / .r-{role}). */
+export const Avatar = ({ u, className = "" }) => <span className={`av ${u ? "r-" + u.role : ""} ${className}`.trim()}>{initials(u)}</span>;

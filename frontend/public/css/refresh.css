@@ -32,6 +32,8 @@
 .shell.with-rp{grid-template-columns:240px minmax(0,1fr) 280px}
 .shell{grid-template-columns:240px minmax(0,1fr)}
 @media (max-width:1280px){.shell.with-rp{grid-template-columns:240px minmax(0,1fr)}.shell.with-rp .rp{display:none}}
+/* ≤ 1280 px : le panneau de contrôle s'ouvre en tiroir par-dessus le contenu (bouton « Panneau de contrôle ») */
+@media (max-width:1280px){.shell.rp-open .rp{display:flex;transform:none;z-index:75}.shell.rp-open .scrim{z-index:65}}
 @media (max-width:980px){.shell,.shell.with-rp{grid-template-columns:1fr}.sb{position:fixed;inset:0 auto 0 0;width:260px;transform:translateX(-100%);transition:transform .2s;z-index:70}.nav-open .sb{transform:none}.burger{display:inline-grid}}
 .scrim.show{display:block;position:fixed;inset:0;background:rgba(15,30,51,.4);z-index:60}
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}

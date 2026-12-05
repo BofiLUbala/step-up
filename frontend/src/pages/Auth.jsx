@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button, Field, Icon, PasswordPair, PhoneInput, pwValid } from "../components/ui.jsx";
 import { HOME } from "../routes.js";
+import { AssistedInput, CountryCitySelect, IncrementalSelect, UniversityAutocomplete } from "../components/combo.jsx";
 
 /* Connexion Google : Google Identity Services, Client ID fourni par l'API (/api/auth/config/). */
 function GoogleButton({ onCredential }) {
@@ -101,23 +102,11 @@ export function Register() {
   const [pw, setPw] = useState(""), [pw2, setPw2] = useState("");
   const [cgu, setCgu] = useState(false), [err, setErr] = useState(""), [done, setDone] = useState(null);
   const [country, setCountry] = useState("CD");
-  const refs = { ccs: useRef(null), uni: useRef(null), lvl: useRef(null), fil: useRef(null) };
-  const ctl = useRef({});
+  const ctl = { ccs: useRef(null), uni: useRef(null), lvl: useRef(null), fil: useRef(null) };
   const set = (k) => (e) => setF({ ...f, [k]: e.target ? e.target.value : e });
-  // Sélecteurs du référentiel (pays/ville, université, niveau, filière) : composants existants de js/ref.js
-  useEffect(() => {
-    const R = window.SURef;
-    Object.values(refs).forEach((r) => r.current && (r.current.innerHTML = ""));
-    ctl.current.ccs = R.CountryCitySelect(refs.ccs.current, { country: "CD", city: "Kinshasa", required: true, labels: { country: "Pays", city: "Ville" }, onChange: (v) => setCountry(v.country || "CD") });
-    if (role === "etudiant") {
-      ctl.current.uni = R.UniversityAutocomplete(refs.uni.current, { required: true });
-      ctl.current.lvl = R.IncrementalSelect(refs.lvl.current, { label: "Niveau", required: true, requiredMsg: "Choisissez votre niveau.", items: SU.Ref.levels().map((l) => ({ value: l.id, label: l.label, hint: l.hint, keys: l.keys })) });
-      ctl.current.fil = R.AssistedInput(refs.fil.current, { label: "Filière", required: true, requiredMsg: "Indiquez votre filière.", source: () => SU.Ref.fields().map((x) => x.name), createHint: "Nouvelle filière" });
-    }
-  }, [role]);
   async function submit(e) {
     e && e.preventDefault(); setErr("");
-    const c = ctl.current, loc = c.ccs.get(), u = role === "etudiant" ? c.uni.get() : {};
+    const c = Object.fromEntries(Object.entries(ctl).map(([k, r]) => [k, r.current])), loc = c.ccs.get(), u = role === "etudiant" ? c.uni.get() : {};
     const compErr = [c.ccs.validate(), ...(role === "etudiant" ? [c.uni.validate(), c.lvl.validate(), c.fil.validate()] : [])].filter(Boolean);
     if (!f.prenom.trim() || !f.nom.trim() || !SU.validEmail(f.email.trim()) || compErr.length || (role === "entreprise" && (!f.org.trim() || f.adresse.trim().length < 8))) { setErr("Complétez les champs signalés."); return; }
     if (!pwValid(pw)) { setErr("Mot de passe : 8 caractères minimum, avec une lettre et un chiffre."); return; }
@@ -148,9 +137,13 @@ export function Register() {
           <Field label="Nom" id="rNom"><input className="input" id="rNom" value={f.nom} onChange={set("nom")} autoComplete="family-name" /></Field></div>
         <Field label="E-mail" id="rEmail"><input className="input" id="rEmail" type="email" value={f.email} onChange={set("email")} autoComplete="email" /></Field>
         <PhoneInput id="rTel" value={f.tel} onChange={(v) => setF({ ...f, tel: v })} country={country} optional />
-        <div ref={refs.ccs} />
+        <CountryCitySelect ref={ctl.ccs} country="CD" city="Kinshasa" required labels={{ country: "Pays", city: "Ville" }} autoFocusCity={false} onChange={(v) => setCountry(v.country || "CD")} />
         {role === "entreprise" && <Field label="Adresse du siège" id="rAdr"><input className="input" id="rAdr" value={f.adresse} onChange={set("adresse")} autoComplete="street-address" /></Field>}
-        {role === "etudiant" && <><div ref={refs.uni} /><div ref={refs.lvl} /><div ref={refs.fil} /></>}
+        {role === "etudiant" && <>
+          <UniversityAutocomplete ref={ctl.uni} required />
+          <IncrementalSelect ref={ctl.lvl} label="Niveau" required requiredMsg="Choisissez votre niveau." items={SU.Ref.levels().map((l) => ({ value: l.id, label: l.label, hint: l.hint, keys: l.keys }))} />
+          <AssistedInput ref={ctl.fil} label="Filière" required requiredMsg="Indiquez votre filière." source={() => SU.Ref.fields().map((x) => x.name)} createHint="Nouvelle filière" />
+        </>}
         <PasswordPair value={pw} confirm={pw2} onChange={setPw} onConfirm={setPw2} idp="rPw" />
         <label className="check"><input type="checkbox" checked={cgu} onChange={(e) => setCgu(e.target.checked)} />J’accepte les conditions d’utilisation.</label>
         {err && <div className="alert err" role="alert">{err}</div>}
