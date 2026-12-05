@@ -30,7 +30,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // Même origine pour l'API : pas de CORS, cookie de rafraîchissement JWT transmis naturellement.
-    proxy: { "/api": { target: "http://127.0.0.1:8000", changeOrigin: false } },
+    // STEPUP_API_PORT : autre port si 8000 est déjà pris par une autre application.
+    proxy: { "/api": { target: `http://127.0.0.1:${process.env.STEPUP_API_PORT || 8000}`, changeOrigin: false } },
     headers: { "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Referrer-Policy": "no-referrer" },
   },
   build: {

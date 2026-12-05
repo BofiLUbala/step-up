@@ -44,9 +44,19 @@ async function login(i) {
   const det = await waitFor(() => $("details.demo"), "comptes de démonstration"); det.open = true;
   click($$(".demo-list .chip")[i]);
   await waitFor(() => $("#lEmail").value === SU().DEMO_ACCOUNTS[i], "e-mail prérempli");
-  click(byText("button", "Se connecter"));
-  try { await waitFor(() => !W().location.hash.startsWith("#/connexion") && SU().current(), "connexion du compte " + i, 15000); }
-  catch (e) { const al = $(".auth-form .alert.err"); throw new Error(e.message + (al ? " (" + al.textContent + ")" : ` (hash ${W().location.hash}, session ${!!SU().current()})`)); }
+  // Le backend limite les connexions (10/min, ScopedRateThrottle « login ») : la suite en enchaîne davantage.
+  // Plutôt que d'assouplir ce contrôle de sécurité, on attend le délai annoncé par l'alerte puis on réessaie.
+  for (let attempt = 0; ; attempt++) {
+    const old = $(".auth-form .alert.err"); // alerte d'un essai précédent : l'envoi la retire (setErr("")), on attend qu'elle parte
+    click(byText("button", "Se connecter"));
+    if (old) await waitFor(() => !old.isConnected, "effacement de l’alerte précédente", 3000);
+    const res = await waitFor(() => (!W().location.hash.startsWith("#/connexion") && SU().current()) ? "ok" : $(".auth-form .alert.err"), "connexion du compte " + i, 15000)
+      .catch((e) => { throw new Error(e.message + ` (hash ${W().location.hash}, session ${!!SU().current()})`); });
+    if (res === "ok") break;
+    const m = res.textContent.match(/(\d+)\s*s/);
+    if (!m || attempt >= 3) throw new Error("Délai dépassé : connexion du compte " + i + " (" + res.textContent + ")");
+    await sleep((+m[1] + 1) * 1000);
+  }
   await waitFor(() => $("main h1"), "page d’accueil");
   return SU().current();
 }
@@ -171,8 +181,14 @@ test("Téléphone : un numéro local est converti au format international", asyn
 test("Confirmation et menu : Annuler ne supprime rien", async () => {
   await login(1); await go("#/actualites");
   const n0 = SU().News.list().length;
-  click(await waitFor(() => $(".nw-card .mg button"), "menu d’une actualité"));
-  click(await waitFor(() => byText(".menu button", "Supprimer"), "entrée Supprimer"));
+  // la liste se recharge depuis l'API juste après l'affichage et referme un menu ouvert trop tôt : on le rouvre au besoin
+  let del = null;
+  for (let k = 0; k < 5 && !del; k++) {
+    click(await waitFor(() => $(".nw-card .mg button"), "menu d’une actualité"));
+    del = await waitFor(() => byText(".menu button", "Supprimer"), "entrée Supprimer", 1500).catch(() => null);
+  }
+  if (!del) throw new Error("Délai dépassé : entrée Supprimer");
+  click(del);
   click(await waitFor(() => byText(".modal button", "Annuler"), "bouton Annuler"));
   await waitFor(() => !$(".modal"), "fermeture de la confirmation");
   if (SU().News.list().length !== n0) throw new Error("une actualité a été supprimée");
